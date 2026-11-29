@@ -120,6 +120,8 @@ public final class PetController {
 		float vy;
 		float life;
 		boolean heart;
+		/** niezerowy = okruszek jedzenia w tym kolorze (ARGB) */
+		int color;
 	}
 
 	private PetController() {
@@ -229,8 +231,12 @@ public final class PetController {
 
 	// --- posłanie ---
 
+	private int bedCell() {
+		return Math.max(1, Math.round(data.size / 28f));
+	}
+
 	private float bedWidth() {
-		return Math.max(64f, 1.7f * data.size);
+		return BED_W * bedCell();
 	}
 
 	private float bedCenter() {
@@ -239,7 +245,7 @@ public final class PetController {
 	}
 
 	private float bedLift() {
-		return Math.max(3f, 0.16f * data.size);
+		return (BED_H - BED_FEET_ROW) * bedCell();
 	}
 
 	public boolean bedHit(double mx, double my) {
@@ -247,7 +253,7 @@ public final class PetController {
 			return false;
 		}
 		float ground = lastH - data.groundOffset;
-		float top = ground - (data.bedStyle == 1 ? 0.65f : 0.35f) * data.size;
+		float top = ground - Math.max(BED_H * bedCell(), data.bedStyle == 1 ? 0.8f * data.size : 0f);
 		return Math.abs(mx - bedCenter()) <= bedWidth() / 2f && my >= top && my <= ground + 6f;
 	}
 
@@ -443,6 +449,40 @@ public final class PetController {
 		particles.add(p);
 	}
 
+	private int crumbColor() {
+		var item = eatingItem.getItem();
+		if (item == Items.SWEET_BERRIES || item == Items.GLOW_BERRIES || item == Items.APPLE) {
+			return 0xFFC0392B;
+		}
+		if (item == Items.COD || item == Items.SALMON || item == Items.COOKED_COD || item == Items.COOKED_SALMON) {
+			return 0xFFE3B98C;
+		}
+		if (item == Items.BONE) {
+			return 0xFFEDEBDD;
+		}
+		if (item == Items.BREAD) {
+			return 0xFFD9A55B;
+		}
+		return 0xFF9B5A32;
+	}
+
+	/** Okruszki lecą z pyska przy każdym kęsie. */
+	private void spawnCrumbs() {
+		int col = crumbColor();
+		float mx = x + dir * 0.55f * data.size;
+		float my = y - liftCur - 0.28f * data.size;
+		for (int i = 0; i < 6; i++) {
+			Particle p = new Particle();
+			p.x = mx + (rng.nextFloat() - 0.5f) * 8f;
+			p.y = my + (rng.nextFloat() - 0.5f) * 4f;
+			p.vx = (rng.nextFloat() - 0.2f * dir) * 40f * (rng.nextBoolean() ? 1f : -1f);
+			p.vy = -30f - rng.nextFloat() * 40f;
+			p.life = 0.55f + rng.nextFloat() * 0.3f;
+			p.color = col;
+			particles.add(p);
+		}
+	}
+
 	private void decide(int w) {
 		if (data.energy < 25f) {
 			startSleep();
@@ -578,11 +618,15 @@ public final class PetController {
 				}
 				break;
 			case EAT:
-				if (eatSounds < 3 && stateTime > 0.2f + eatSounds * 0.7f) {
+				if (eatSounds < 3 && stateTime > 0.35f + eatSounds * 0.6f) {
 					eatSounds++;
-					play("entity.generic.eat", 0.9f + rng.nextFloat() * 0.3f, 0.5f);
+					play("entity.generic.eat", 0.9f + rng.nextFloat() * 0.3f, 0.55f);
+					spawnCrumbs();
+					if (eatSounds == 3) {
+						spawnHeart();
+					}
 				}
-				if (stateTime > 2.4f) {
+				if (stateTime > 2.3f) {
 					eatingItem = ItemStack.EMPTY;
 					if (eatFavorite) {
 						play(data.petType().soundHappy, 1.1f, 0.6f);
@@ -697,8 +741,12 @@ public final class PetController {
 		// stanie na posłaniu: zwierzak wchodzi na poduszkę
 		float liftTarget = 0f;
 		if (data.bedEnabled && state != State.HELD && state != State.FALL
-			&& Math.abs(x - bedCenter()) < bedWidth() / 2f - 6f) {
+			&& Math.abs(x - bedCenter()) < 11f * bedCell()) {
 			liftTarget = bedLift();
+			if (state == State.SLEEP) {
+				// śpiący zwierzak zapada się głębiej w poduszkę
+				liftTarget -= bedCell();
+			}
 		}
 		float liftStep = 70f * dt;
 		liftCur += Math.max(-liftStep, Math.min(liftStep, liftTarget - liftCur));
@@ -753,6 +801,9 @@ public final class PetController {
 		for (int i = particles.size() - 1; i >= 0; i--) {
 			Particle p = particles.get(i);
 			p.life -= dt;
+			if (p.color != 0) {
+				p.vy += 240f * dt;
+			}
 			p.x += p.vx * dt;
 			p.y += p.vy * dt;
 			if (p.life <= 0f) {
@@ -803,6 +854,18 @@ public final class PetController {
 	//  Rysowanie
 	// ------------------------------------------------------------------
 
+	/** 0..1: siła "kęsa" w danej chwili jedzenia (1 tuż po ugryzieniu). */
+	private float biteKick() {
+		float kick = 0f;
+		for (int i = 0; i < 3; i++) {
+			float d = stateTime - (0.35f + 0.6f * i);
+			if (d >= 0f && d < 0.18f) {
+				kick = Math.max(kick, 1f - d / 0.18f);
+			}
+		}
+		return kick;
+	}
+
 	private static int shade(int c, float f) {
 		int r = Math.min(255, Math.round(((c >> 16) & 255) * f));
 		int gr = Math.min(255, Math.round(((c >> 8) & 255) * f));
@@ -810,57 +873,145 @@ public final class PetController {
 		return 0xFF000000 | (r << 16) | (gr << 8) | b;
 	}
 
-	/** Posłanie (styl 0) albo kojec z płotkiem (styl 1), rysowane za zwierzakiem. */
+	// ---- posłanie w stylu pixel-art (wzór: pluszowe posłanie z trzema płatkami i kokardką) ----
+	// znaki: O obrys, L jasna tkanina, l jej światło, D aksamit, d cień, C poduszka, c jej światło, B/b kokardka
+	private static final String[] BED_BACK = {
+		"........................................",
+		".......OOOOOO.....OOOOO.....OOOOOO......",
+		".....OODDDDDDOO.OODDDDDOO.OODDDDDDOO....",
+		"....ODDDDDDDDDDODDDDDDDDDODDDDDDDDDO....",
+		"....ODDDDDDDDDDdDDDDDDDDDdDDDDDDDDDO....",
+		"....ODDDDDDDDDDdDDDDDDDDDdDDDDDDDDDO....",
+		"....OLDDDDDDDDddDDDDDDDDddDDDDDDDDLO....",
+		"...OLLLLDDDDDDddDDDDDDDDddDDDDDDLLLLO...",
+		".OOllllLDDDDDDddDDDDDDDDddDDDDDDLllllOO.",
+		".OlllllLDDDDDDddDccccccDddDDDDDDLlllllO.",
+		"OllllllLDDDccccccccccccccccccDDDLllllllO",
+		"OLLLLLLLDCCCCCCCCCCCCCCCCCCCCCCDLLLLLLLO",
+		"OLLLLLLLCCCCCCCCCCCCCCCCCCCCCCCCLLLLLLLO",
+		"OLLLLLLLDCCCCCCCCCCCCCCCCCCCCCCDLLLLLLLO",
+		"OLLLLLLLDDDCCCCCCCCCCCCCCCCCCDDDLLLLLLLO",
+		"OLLLLLLLLLL..................LLLLLLLLLLO",
+		"OLLLLLLLLLL..................LLLLLLLLLLO",
+		"OLLLLLLLLLL..................LLLLLLLLLLO",
+		".OLLLLLLLL....................LLLLLLLLO.",
+		".OOLLLLLOL....................LOLLLLLOO.",
+		"...OOLOO........................OOLOO...",
+		".....O............................O....."
+	};
+
+	private static final String[] BED_FRONT = {
+		"........................................",
+		"........................................",
+		"........................................",
+		"........................................",
+		"........................................",
+		"........................................",
+		"........................................",
+		"........................................",
+		"........................................",
+		"........................................",
+		"..........OOO.OOO.......................",
+		".........OBBBOBBBO......................",
+		"........OBBBBbBBBBO.....................",
+		".......OBBBbBbBbBBBO....................",
+		"........OBBBBbBBBBOlOOOOOOOOOOO.........",
+		".........OOObBbOOOllllllllllllO.........",
+		".........OObBOBbOlLLlLLlLLlLLlO.........",
+		".........OlOOlOOlLLlLLlLLlLLlLO.........",
+		".........OLLlLLlLLlLLlLLlLLlLLO.........",
+		".........OLlLLlLLlLLlLLlLLlLLlO.........",
+		".........OOOOOOOOOOOOOOOOOOOOOO.........",
+		"........................................"
+	};
+
+	private static final int BED_W = 40;
+	private static final int BED_H = 22;
+	/** rząd siatki, na którym stoją łapy zwierzaka (na poduszce) */
+	private static final int BED_FEET_ROW = 15;
+
+	private static int mix(int c, float t) {
+		int r = Math.round(((c >> 16) & 255) + (255 - ((c >> 16) & 255)) * t);
+		int gr = Math.round(((c >> 8) & 255) + (255 - ((c >> 8) & 255)) * t);
+		int b = Math.round((c & 255) + (255 - (c & 255)) * t);
+		return 0xFF000000 | (r << 16) | (gr << 8) | b;
+	}
+
+	private static int bedPaint(char ch, int col) {
+		switch (ch) {
+			case 'O': return shade(col, 0.28f);
+			case 'L': return mix(col, 0.55f);
+			case 'l': return mix(col, 0.70f);
+			case 'D': return shade(col, 0.80f);
+			case 'd': return shade(col, 0.60f);
+			case 'C': return col;
+			case 'c': return mix(col, 0.20f);
+			case 'B': return mix(col, 0.12f);
+			case 'b': return shade(col, 0.70f);
+			default: return 0;
+		}
+	}
+
+	private void drawBedSprite(GuiGraphics g, String[] rows, int x0, int y0, int cell, int col) {
+		for (int y = 0; y < rows.length; y++) {
+			String row = rows[y];
+			int x = 0;
+			while (x < row.length()) {
+				char ch = row.charAt(x);
+				int run = 1;
+				while (x + run < row.length() && row.charAt(x + run) == ch) {
+					run++;
+				}
+				int paint = bedPaint(ch, col);
+				if (paint != 0) {
+					g.fill(x0 + x * cell, y0 + y * cell, x0 + (x + run) * cell, y0 + (y + 1) * cell, paint);
+				}
+				x += run;
+			}
+		}
+	}
+
+	private int bedColor() {
+		return BED_COLORS[Math.floorMod(data.bedColor, BED_COLORS.length)];
+	}
+
+	/** Tył posłania (i płotek kojca): rysowany PRZED zwierzakiem. */
 	private void drawBed(GuiGraphics g, int h) {
-		float px = data.size;
+		int cell = bedCell();
 		int gy = Math.round(h - data.groundOffset);
-		int bw = Math.round(bedWidth());
-		int x0 = Math.round(bedCenter()) - bw / 2;
-		int x1 = x0 + bw;
-		int h1 = Math.max(3, Math.round(0.07f * px));
-		int h2 = Math.max(4, Math.round(0.09f * px));
-		int rim = Math.max(2, Math.round(0.06f * px));
-		int rimW = Math.max(5, Math.round(0.10f * px));
-		int wood = 0xFF8B5A2B;
-		int woodDark = 0xFF5B3A1A;
-		int woodLight = 0xFFA8733A;
-		int col = BED_COLORS[Math.floorMod(data.bedColor, BED_COLORS.length)];
+		int x0 = Math.round(bedCenter()) - BED_W * cell / 2;
+		int y0 = gy - BED_H * cell;
 
 		if (data.bedStyle == 1) {
-			// płotek kojca: słupki i dwie poprzeczki
-			int ph = Math.round(0.62f * px);
-			int post = Math.max(3, Math.round(0.05f * px));
+			// płotek kojca za posłaniem: słupki i dwie poprzeczki
+			int bw = BED_W * cell;
+			int ph = (BED_H + 4) * cell;
+			int post = Math.max(3, cell * 2);
 			int top = gy - ph;
-			g.fill(x0, top + 2, x1, top + 2 + post, wood);
-			g.fill(x0, top + 2 + post - 1, x1, top + 2 + post, woodDark);
+			int wood = 0xFF8B5A2B;
+			int woodDark = 0xFF5B3A1A;
+			int woodLight = 0xFFA8733A;
+			g.fill(x0, top + 2, x0 + bw, top + 2 + post, wood);
+			g.fill(x0, top + 1 + post, x0 + bw, top + 2 + post, woodDark);
 			int midY = top + ph / 2;
-			g.fill(x0, midY, x1, midY + post, wood);
-			g.fill(x0, midY + post - 1, x1, midY + post, woodDark);
+			g.fill(x0, midY, x0 + bw, midY + post, wood);
+			g.fill(x0, midY + post - 1, x0 + bw, midY + post, woodDark);
 			for (int i = 0; i < 4; i++) {
 				int sx = x0 + (bw - post) * i / 3;
 				g.fill(sx, top, sx + post, gy, woodLight);
 				g.fill(sx + post - 1, top, sx + post, gy, woodDark);
 			}
 		}
+		drawBedSprite(g, BED_BACK, x0, y0, cell, bedColor());
+	}
 
-		// drewniana podstawa
-		g.fill(x0, gy - h1, x1, gy, wood);
-		g.fill(x0, gy - h1, x1, gy - h1 + 1, woodLight);
-		g.fill(x0, gy - 1, x1, gy, woodDark);
-
-		// poduszka w wybranym kolorze
-		int cy1 = gy - h1;
-		int cy0 = cy1 - h2;
-		g.fill(x0 + 1, cy0, x1 - 1, cy1, col);
-		g.fill(x0 + 1, cy0, x1 - 1, cy0 + 1, shade(col, 1.25f));
-		g.fill(x0 + 1, cy1 - 1, x1 - 1, cy1, shade(col, 0.75f));
-
-		// zawinięte brzegi po bokach
-		int rimCol = shade(col, 0.9f);
-		g.fill(x0, cy0 - rim, x0 + rimW, cy1, rimCol);
-		g.fill(x0, cy0 - rim, x0 + rimW, cy0 - rim + 1, shade(col, 1.25f));
-		g.fill(x1 - rimW, cy0 - rim, x1, cy1, rimCol);
-		g.fill(x1 - rimW, cy0 - rim, x1, cy0 - rim + 1, shade(col, 1.25f));
+	/** Przedni panel z kokardką: rysowany PO zwierzaku, więc zwierzak siedzi "w środku". */
+	private void drawBedFront(GuiGraphics g, int h) {
+		int cell = bedCell();
+		int gy = Math.round(h - data.groundOffset);
+		int x0 = Math.round(bedCenter()) - BED_W * cell / 2;
+		int y0 = gy - BED_H * cell;
+		drawBedSprite(g, BED_FRONT, x0, y0, cell, bedColor());
 	}
 
 	public void renderHud(GuiGraphics g, boolean screenOpen) {
@@ -886,6 +1037,11 @@ public final class PetController {
 		if (state == State.HAPPY) {
 			hop = -Math.abs((float) Math.sin(stateTime * 9f)) * 0.3f * px;
 		}
+		if (state == State.EAT) {
+			// kęs: pyszczek podskakuje przy każdym ugryzieniu
+			float kick = biteKick();
+			hop = -kick * 0.035f * px;
+		}
 		float feet = y - liftCur + hop;
 		float cy = feet - bbH * px / 2f;
 
@@ -893,22 +1049,20 @@ public final class PetController {
 			drawBed(g, h);
 		}
 
-		// dokąd patrzy: za kursorem (gdy ekran otwarty), inaczej w kierunku marszu
+		// patrzy w kierunku marszu (nie śledzi już kursora myszki)
 		float mx = x + dir * 100f;
 		float my = cy;
-		boolean busy = state == State.WALK || state == State.CHASE || state == State.SLEEP || state == State.HELD
-			|| state == State.FETCH_GO || state == State.FETCH_BACK || state == State.GO_BED;
-		if (hasLook && !busy) {
-			mx = lookX;
-			my = lookY;
-		}
 		// w trybie aportu patrzy na piłkę
 		if (fetchMode && ballActive && (state == State.IDLE || state == State.SIT)) {
 			mx = bx;
 			my = by;
 		}
-		if (state == State.SLEEP || state == State.EAT) {
+		if (state == State.SLEEP) {
 			my = cy + 120f;
+		}
+		if (state == State.EAT) {
+			// głowa schylona do jedzenia i kiwa się przy gryzieniu
+			my = cy + 70f + (float) Math.sin(stateTime * 16f) * 25f + biteKick() * 30f;
 		}
 
 		float halfH = (bbH / 2f + 0.7f) * px;
@@ -917,6 +1071,10 @@ public final class PetController {
 		int y0 = Math.round(cy - halfH);
 		int y1 = Math.round(cy + halfH);
 		InventoryScreen.renderEntityInInventoryFollowsMouse(g, x0, y0, x1, y1, Math.round(px), 0.0f, mx, my, e);
+
+		if (data.bedEnabled) {
+			drawBedFront(g, h);
+		}
 
 		hx0 = x - 0.6f * px;
 		hx1 = x + 0.6f * px;
@@ -951,11 +1109,13 @@ public final class PetController {
 		}
 
 		// jedzenie przy pysku
-		if (state == State.EAT && !eatingItem.isEmpty()) {
-			float bob = (float) Math.sin(stateTime * 14f) * 1.5f;
-			int ix = Math.round(x + dir * 0.55f * px - 8f);
-			int iy = Math.round(feet - bbH * px * 0.35f - 8f + bob);
-			g.renderItem(eatingItem, ix, iy);
+		if (state == State.EAT && !eatingItem.isEmpty() && stateTime < 1.9f) {
+			// jedzenie "wsuwa się" w pysk: zbliża się i opada z każdym kęsem
+			float frac = Math.min(1f, stateTime / 1.9f);
+			float kick = biteKick();
+			float ix = x + dir * (0.62f - 0.22f * frac) * px - 8f;
+			float iy = feet - bbH * px * (0.42f - 0.14f * frac) - 8f + kick * 3f;
+			g.renderItem(eatingItem, Math.round(ix), Math.round(iy));
 		}
 
 		// piłka
@@ -965,7 +1125,11 @@ public final class PetController {
 
 		// cząsteczki: serduszka i Z
 		for (Particle p : particles) {
-			if (p.heart) {
+			if (p.color != 0) {
+				int cx = Math.round(p.x);
+				int cyy = Math.round(p.y);
+				g.fill(cx, cyy, cx + 2, cyy + 2, p.color);
+			} else if (p.heart) {
 				g.blitSprite(RenderPipelines.GUI_TEXTURED,
 					Identifier.withDefaultNamespace("hud/heart/full"), Math.round(p.x - 4.5f), Math.round(p.y), 9, 9);
 			} else {
