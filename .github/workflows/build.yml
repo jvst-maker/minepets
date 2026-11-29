@@ -1,5 +1,7 @@
 name: build
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -10,7 +12,14 @@ jobs:
           distribution: temurin
           java-version: 25
       - run: chmod +x gradlew && ./gradlew build
+      - run: ls -la build/libs
       - uses: actions/upload-artifact@v4
         with:
           name: minepets-jar
           path: build/libs/minepets-1.0.0.jar
+          if-no-files-found: error
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: MinePets build ${{ github.run_number }}
+          files: build/libs/minepets-1.0.0.jar
