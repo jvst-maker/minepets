@@ -1,0 +1,45 @@
+{
+	"key.category.minepets.main": "MinePets",
+	"key.minepets.open": "Open pet menu",
+	"key.minepets.toggle": "Show / hide pet",
+
+	"minepets.screen.title": "MinePets",
+	"minepets.hint": "LMB: pet (drag over it to stroke)   RMB: hold and carry",
+
+	"minepets.button.feed": "Feed",
+	"minepets.button.play": "Play",
+	"minepets.button.play.on": "Play: ON",
+	"minepets.button.sleep": "Sleep",
+	"minepets.button.settings": "Settings",
+	"minepets.button.close": "Close",
+
+	"minepets.setting.name": "Name",
+	"minepets.setting.type": "Pet: %s",
+	"minepets.setting.size": "Size: %s",
+	"minepets.setting.position": "Position: %s",
+	"minepets.setting.wander": "Wandering: %s",
+	"minepets.setting.shownname": "Show name: %s",
+	"minepets.setting.visible": "Visible: %s",
+	"minepets.pos.bottom": "Screen bottom",
+	"minepets.pos.hotbar": "Above hotbar",
+	"minepets.pos.status": "Above bars",
+	"minepets.on": "ON",
+	"minepets.off": "OFF",
+
+	"minepets.food.tooltip": "%1$s (+%2$s food) %3$s",
+	"minepets.food.favorite": "★ favorite",
+
+	"minepets.say.hungry": "%s is hungry!",
+	"minepets.say.full": "%s is full!",
+
+	"minepets.state.idle": "Relaxing",
+	"minepets.state.walk": "Strolling",
+	"minepets.state.chase": "Chasing your cursor!",
+	"minepets.state.sit": "Sitting",
+	"minepets.state.sleep": "Sleeping... zzz",
+	"minepets.state.eat": "Eating",
+	"minepets.state.happy": "Very happy!",
+	"minepets.state.petted": "Enjoying the petting",
+	"minepets.state.held": "Being carried",
+	"minepets.state.fall": "Falling!"
+}

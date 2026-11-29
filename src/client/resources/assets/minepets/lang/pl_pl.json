@@ -1,0 +1,45 @@
+{
+	"key.category.minepets.main": "MinePets",
+	"key.minepets.open": "Otwórz menu zwierzaka",
+	"key.minepets.toggle": "Pokaż / ukryj zwierzaka",
+
+	"minepets.screen.title": "MinePets",
+	"minepets.hint": "LPM: głaszcz (przeciągaj po zwierzaku)   PPM: przytrzymaj i przenieś",
+
+	"minepets.button.feed": "Karm",
+	"minepets.button.play": "Zabawa",
+	"minepets.button.play.on": "Zabawa: TAK",
+	"minepets.button.sleep": "Spanie",
+	"minepets.button.settings": "Ustawienia",
+	"minepets.button.close": "Zamknij",
+
+	"minepets.setting.name": "Imię",
+	"minepets.setting.type": "Zwierzak: %s",
+	"minepets.setting.size": "Rozmiar: %s",
+	"minepets.setting.position": "Pozycja: %s",
+	"minepets.setting.wander": "Spacerowanie: %s",
+	"minepets.setting.shownname": "Pokaż imię: %s",
+	"minepets.setting.visible": "Widoczny: %s",
+	"minepets.pos.bottom": "Dół ekranu",
+	"minepets.pos.hotbar": "Nad paskiem",
+	"minepets.pos.status": "Nad statusem",
+	"minepets.on": "TAK",
+	"minepets.off": "NIE",
+
+	"minepets.food.tooltip": "%1$s (+%2$s sytości) %3$s",
+	"minepets.food.favorite": "★ ulubione",
+
+	"minepets.say.hungry": "%s jest głodny!",
+	"minepets.say.full": "%s jest najedzony!",
+
+	"minepets.state.idle": "Odpoczywa",
+	"minepets.state.walk": "Spaceruje",
+	"minepets.state.chase": "Goni Twój kursor!",
+	"minepets.state.sit": "Siedzi",
+	"minepets.state.sleep": "Śpi... zzz",
+	"minepets.state.eat": "Je",
+	"minepets.state.happy": "Bardzo szczęśliwy!",
+	"minepets.state.petted": "Cieszy się z głaskania",
+	"minepets.state.held": "Jest niesiony",
+	"minepets.state.fall": "Spada!"
+}
