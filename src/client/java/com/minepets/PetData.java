@@ -31,6 +31,15 @@ public final class PetData {
 	/** ile pikseli (GUI) nad dolną krawędzią ekranu stoi zwierzak */
 	public int groundOffset = 0;
 
+	// posłanie / kojec
+	public boolean bedEnabled = true;
+	/** 0 zielony, 1 żółty, 2 niebieski, 3 czerwony, 4 pomarańczowy */
+	public int bedColor = 0;
+	/** 0 posłanie, 1 kojec (z płotkiem) */
+	public int bedStyle = 0;
+	/** pozycja środka posłania jako ułamek szerokości ekranu */
+	public float bedX = 0.12f;
+
 	public PetType petType() {
 		return PetType.byId(type);
 	}

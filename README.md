@@ -28,3 +28,7 @@ Test w IDE: `./gradlew runClient`.
 * `PetScreen` – ekran interakcji
 * `PetType` / `PetFood` – gatunki i jedzenie (łatwo dodać kolejne)
 * `PetPoses` – pozy zależne od konkretnych mobów (siedzenie, leżenie kota)
+
+## Bez instalowania czegokolwiek (GitHub Actions)
+Wrzuć cały folder do nowego repozytorium na GitHubie. Zakładka **Actions** zbuduje mod sama,
+a gotowy `minepets-jar` pobierzesz z wyniku zadania (sekcja Artifacts).

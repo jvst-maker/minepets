@@ -28,6 +28,7 @@ public class PetScreen extends Screen {
 	private boolean settingsOpen;
 	private PetFood held;
 	private boolean petting;
+	private boolean draggingBed;
 	private float strokeDist;
 
 	public PetScreen() {
@@ -39,11 +40,11 @@ public class PetScreen extends Screen {
 	// ------------------------------------------------------------------
 
 	private int panelX() {
-		return this.width / 2 - 140;
+		return this.width / 2 - 170;
 	}
 
 	private static final int PANEL_Y = 4;
-	private static final int PANEL_W = 280;
+	private static final int PANEL_W = 340;
 	private static final int PANEL_H = 62;
 
 	@Override
@@ -52,7 +53,7 @@ public class PetScreen extends Screen {
 		int by = PANEL_Y + 38;
 		int bw = 52;
 		int gap = 4;
-		int x = px + 2;
+		int x = px + 4;
 
 		addRenderableWidget(Button.builder(Component.translatable("minepets.button.feed"), b -> {
 			feedOpen = !feedOpen;
@@ -62,7 +63,13 @@ public class PetScreen extends Screen {
 
 		addRenderableWidget(Button.builder(playLabel(), b -> {
 			pet.setPlayMode(!pet.isPlayMode());
-			b.setMessage(playLabel());
+			rebuildWidgets();
+		}).bounds(x, by, bw, 20).build());
+		x += bw + gap;
+
+		addRenderableWidget(Button.builder(fetchLabel(), b -> {
+			pet.setFetchMode(!pet.isFetchMode());
+			rebuildWidgets();
 		}).bounds(x, by, bw, 20).build());
 		x += bw + gap;
 
@@ -86,6 +93,10 @@ public class PetScreen extends Screen {
 
 	private Component playLabel() {
 		return Component.translatable(pet.isPlayMode() ? "minepets.button.play.on" : "minepets.button.play");
+	}
+
+	private Component fetchLabel() {
+		return Component.translatable(pet.isFetchMode() ? "minepets.button.fetch.on" : "minepets.button.fetch");
 	}
 
 	private void buildSettings(int px) {
@@ -147,6 +158,22 @@ public class PetScreen extends Screen {
 			d.visible = !d.visible;
 			b.setMessage(toggleLabel("minepets.setting.visible", d.visible));
 		}).bounds(lx, y, colW, 20).build());
+
+		addRenderableWidget(Button.builder(toggleLabel("minepets.setting.bed", d.bedEnabled), b -> {
+			d.bedEnabled = !d.bedEnabled;
+			b.setMessage(toggleLabel("minepets.setting.bed", d.bedEnabled));
+		}).bounds(rx, y, colW, 20).build());
+		y += 24;
+
+		addRenderableWidget(Button.builder(bedColorLabel(), b -> {
+			d.bedColor = (d.bedColor + 1) % PetController.BED_COLORS.length;
+			b.setMessage(bedColorLabel());
+		}).bounds(lx, y, colW, 20).build());
+
+		addRenderableWidget(Button.builder(bedStyleLabel(), b -> {
+			d.bedStyle = d.bedStyle == 0 ? 1 : 0;
+			b.setMessage(bedStyleLabel());
+		}).bounds(rx, y, colW, 20).build());
 	}
 
 	private Component typeLabel() {
@@ -161,6 +188,18 @@ public class PetScreen extends Screen {
 		int off = pet.data.groundOffset;
 		String key = off == 0 ? "minepets.pos.bottom" : off <= 22 ? "minepets.pos.hotbar" : "minepets.pos.status";
 		return Component.translatable("minepets.setting.position", Component.translatable(key));
+	}
+
+	private static final String[] COLOR_KEYS = {"green", "yellow", "blue", "red", "orange"};
+
+	private Component bedColorLabel() {
+		int c = Math.floorMod(pet.data.bedColor, COLOR_KEYS.length);
+		return Component.translatable("minepets.setting.bedcolor", Component.translatable("minepets.color." + COLOR_KEYS[c]));
+	}
+
+	private Component bedStyleLabel() {
+		return Component.translatable("minepets.setting.bedstyle",
+			Component.translatable(pet.data.bedStyle == 1 ? "minepets.style.pen" : "minepets.style.bed"));
 	}
 
 	private Component toggleLabel(String key, boolean on) {
@@ -179,6 +218,9 @@ public class PetScreen extends Screen {
 	@Override
 	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		pet.setLook(mouseX, mouseY);
+		if (pet.isBallHeld()) {
+			pet.ballTarget(mouseX, mouseY);
+		}
 		pet.frame(g.guiWidth(), g.guiHeight());
 		if (pet.isHeld()) {
 			pet.moveHeld(mouseX, mouseY);
@@ -310,6 +352,11 @@ public class PetScreen extends Screen {
 			return true;
 		}
 
+		if (btn == 0 && pet.ballHit(mx, my)) {
+			pet.ballGrab(mx, my);
+			return true;
+		}
+
 		if (pet.hit(mx, my)) {
 			if (btn == 0) {
 				pet.poke();
@@ -320,6 +367,12 @@ public class PetScreen extends Screen {
 			}
 			return true;
 		}
+
+		if (btn == 0 && pet.bedHit(mx, my)) {
+			draggingBed = true;
+			pet.setBedX(mx);
+			return true;
+		}
 		return false;
 	}
 
@@ -328,7 +381,11 @@ public class PetScreen extends Screen {
 		if (super.mouseDragged(event, dx, dy)) {
 			return true;
 		}
-		if (pet.isHeld()) {
+		if (pet.isHeld() || pet.isBallHeld()) {
+			return true;
+		}
+		if (draggingBed) {
+			pet.setBedX(event.x());
 			return true;
 		}
 		if (petting && event.button() == 0 && pet.hit(event.x(), event.y())) {
@@ -347,6 +404,10 @@ public class PetScreen extends Screen {
 		if (event.button() == 1) {
 			pet.release();
 		}
+		if (event.button() == 0) {
+			pet.ballRelease();
+			draggingBed = false;
+		}
 		petting = false;
 		return super.mouseReleased(event);
 	}
@@ -354,6 +415,7 @@ public class PetScreen extends Screen {
 	@Override
 	public void removed() {
 		pet.release();
+		pet.screenClosed();
 		pet.setPlayMode(false);
 		pet.clearLook();
 		pet.save();

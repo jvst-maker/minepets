@@ -16,6 +16,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /**
  * Cała logika zwierzaka: autonomiczne zachowanie, potrzeby, interakcje i rysowanie na HUD.
@@ -24,7 +25,10 @@ import net.minecraft.world.item.ItemStack;
  * modele w ekwipunku. Animacja chodu pochodzi z oryginalnych modeli.
  */
 public final class PetController {
-	public enum State { IDLE, WALK, CHASE, SIT, SLEEP, EAT, HAPPY, PETTED, HELD, FALL }
+	public enum State { IDLE, WALK, CHASE, SIT, SLEEP, EAT, HAPPY, PETTED, HELD, FALL, FETCH_GO, FETCH_BACK, GO_BED }
+
+	/** zielony, żółty, niebieski, czerwony, pomarańczowy (kolory barwników z gry) */
+	public static final int[] BED_COLORS = {0xFF5E7C16, 0xFFFED83D, 0xFF3C44AA, 0xFFB02E26, 0xFFF9801D};
 
 	private static final PetController INSTANCE = new PetController();
 
@@ -72,6 +76,27 @@ public final class PetController {
 
 	private float petTimer;
 	private boolean playMode;
+
+	// aport
+	private boolean fetchMode;
+	private boolean ballActive;
+	private boolean ballHeld;
+	private boolean ballCarried;
+	/** true, gdy gracz rzucił piłkę i zwierzak może po nią biec */
+	private boolean ballReady;
+	private float bx;
+	private float by;
+	private float bvx;
+	private float bvy;
+	private float ballTx;
+	private float ballTy;
+	private final ItemStack ballStack = new ItemStack(Items.SLIME_BALL);
+
+	// posłanie
+	private float liftCur;
+	private int lastW;
+	private int lastH;
+	private float lastLookX = -1f;
 
 	private boolean hasLook;
 	private float lookX;
@@ -124,6 +149,125 @@ public final class PetController {
 		hasLook = true;
 		lookX = mx;
 		lookY = my;
+		lastLookX = mx;
+	}
+
+	// --- aport ---
+
+	public boolean isFetchMode() {
+		return fetchMode;
+	}
+
+	public void setFetchMode(boolean on) {
+		fetchMode = on;
+		if (on) {
+			playMode = false;
+			if (state == State.CHASE) {
+				setState(State.IDLE);
+			}
+			if (!ballActive) {
+				spawnBall();
+			}
+		} else {
+			ballActive = false;
+			ballHeld = false;
+			ballCarried = false;
+			if (state == State.FETCH_GO || state == State.FETCH_BACK) {
+				setState(State.IDLE);
+			}
+		}
+	}
+
+	/** Piłka spada z góry ekranu w losowym miejscu. */
+	private void spawnBall() {
+		int w = lastW > 0 ? lastW : 400;
+		ballActive = true;
+		ballHeld = false;
+		ballCarried = false;
+		ballReady = false;
+		bx = 20f + rng.nextFloat() * Math.max(1f, w - 40f);
+		by = -16f;
+		bvx = (rng.nextFloat() - 0.5f) * 60f;
+		bvy = 0f;
+	}
+
+	public boolean ballHit(double mx, double my) {
+		if (!ballActive || ballCarried) {
+			return false;
+		}
+		double dx = mx - bx;
+		double dy = my - by;
+		return dx * dx + dy * dy <= 16.0 * 16.0;
+	}
+
+	public boolean isBallHeld() {
+		return ballHeld;
+	}
+
+	public void ballGrab(double mx, double my) {
+		ballHeld = true;
+		ballTx = (float) mx;
+		ballTy = (float) my;
+		bvx = 0f;
+		bvy = 0f;
+	}
+
+	public void ballTarget(double mx, double my) {
+		ballTx = (float) mx;
+		ballTy = (float) my;
+	}
+
+	/** Puszczenie piłki = rzut z prędkością ruchu myszki. */
+	public void ballRelease() {
+		if (ballHeld) {
+			ballHeld = false;
+			ballReady = true;
+			bvx = Math.max(-1100f, Math.min(1100f, bvx));
+			bvy = Math.max(-1100f, Math.min(1100f, bvy));
+		}
+	}
+
+	// --- posłanie ---
+
+	private float bedWidth() {
+		return Math.max(64f, 1.7f * data.size);
+	}
+
+	private float bedCenter() {
+		float half = bedWidth() / 2f;
+		return Math.max(half, Math.min(Math.max(half, lastW - half), data.bedX * lastW));
+	}
+
+	private float bedLift() {
+		return Math.max(3f, 0.16f * data.size);
+	}
+
+	public boolean bedHit(double mx, double my) {
+		if (!data.bedEnabled || lastW <= 0) {
+			return false;
+		}
+		float ground = lastH - data.groundOffset;
+		float top = ground - (data.bedStyle == 1 ? 0.65f : 0.35f) * data.size;
+		return Math.abs(mx - bedCenter()) <= bedWidth() / 2f && my >= top && my <= ground + 6f;
+	}
+
+	public void setBedX(double mx) {
+		if (lastW > 0) {
+			data.bedX = (float) Math.max(0.05, Math.min(0.95, mx / lastW));
+		}
+	}
+
+	private void startSleep() {
+		if (data.bedEnabled && lastW > 0 && Math.abs(bedCenter() - x) > 24f) {
+			targetX = bedCenter();
+			setState(State.GO_BED);
+		} else {
+			setState(State.SLEEP);
+		}
+	}
+
+	private boolean shouldFetch() {
+		return fetchMode && ballActive && ballReady && !ballHeld && !ballCarried;
 	}
 
 	public void clearLook() {
@@ -132,6 +276,9 @@ public final class PetController {
 
 	public void setPlayMode(boolean on) {
 		playMode = on;
+		if (on && fetchMode) {
+			setFetchMode(false);
+		}
 		if (on) {
 			if (state == State.SLEEP) {
 				setState(State.IDLE);
@@ -217,12 +364,18 @@ public final class PetController {
 	}
 
 	public void toggleSleep() {
-		if (state == State.SLEEP) {
+		if (state == State.SLEEP || state == State.GO_BED) {
 			setState(State.IDLE);
 		} else {
 			playMode = false;
-			setState(State.SLEEP);
+			ballCarried = false;
+			startSleep();
 		}
+	}
+
+	/** Zamknięcie ekranu: puść piłkę i przestań ją trzymać. */
+	public void screenClosed() {
+		ballRelease();
 	}
 
 	public void typeChanged(PetType previous) {
@@ -241,7 +394,7 @@ public final class PetController {
 	// ------------------------------------------------------------------
 
 	private void wake() {
-		if (state == State.SLEEP) {
+		if (state == State.SLEEP || state == State.GO_BED) {
 			setState(State.IDLE);
 		}
 	}
@@ -292,7 +445,7 @@ public final class PetController {
 
 	private void decide(int w) {
 		if (data.energy < 25f) {
-			setState(State.SLEEP);
+			startSleep();
 			return;
 		}
 		float r = rng.nextFloat();
@@ -325,6 +478,8 @@ public final class PetController {
 		}
 		lastNanos = now;
 		dt = Math.min(dt, 0.1f);
+		lastW = w;
+		lastH = h;
 		if (x < 0f) {
 			x = w * 0.3f;
 			y = h - data.groundOffset;
@@ -359,7 +514,9 @@ public final class PetController {
 
 		switch (state) {
 			case IDLE:
-				if (playMode && hasLook) {
+				if (shouldFetch()) {
+					setState(State.FETCH_GO);
+				} else if (playMode && hasLook) {
 					setState(State.CHASE);
 				} else if (stateTime > idleDur) {
 					decide(w);
@@ -367,7 +524,9 @@ public final class PetController {
 				break;
 			case WALK: {
 				float dx = targetX - x;
-				if (Math.abs(dx) < 4f) {
+				if (shouldFetch()) {
+					setState(State.FETCH_GO);
+				} else if (Math.abs(dx) < 4f) {
 					setState(State.IDLE);
 				} else {
 					dir = dx > 0f ? 1 : -1;
@@ -396,11 +555,13 @@ public final class PetController {
 				break;
 			}
 			case SIT:
-				if (playMode && hasLook) {
+				if (shouldFetch()) {
+					setState(State.FETCH_GO);
+				} else if (playMode && hasLook) {
 					setState(State.CHASE);
 				} else if (stateTime > sitDur) {
 					if (data.energy < 50f && rng.nextFloat() < 0.5f) {
-						setState(State.SLEEP);
+						startSleep();
 					} else {
 						setState(State.IDLE);
 					}
@@ -445,6 +606,67 @@ public final class PetController {
 					setState(State.IDLE);
 				}
 				break;
+			case FETCH_GO: {
+				if (!shouldFetch()) {
+					setState(State.IDLE);
+					break;
+				}
+				// złapanie: piłka w obrysie zwierzaka (także w locie)
+				boolean caught = bx >= hx0 && bx <= hx1 && by >= hy0 && by <= hy1 + 10f;
+				if (caught) {
+					ballCarried = true;
+					ballReady = false;
+					play(data.petType().soundHappy, 1.2f, 0.5f);
+					setState(State.FETCH_BACK);
+					break;
+				}
+				float dx = bx - x;
+				if (Math.abs(dx) > 5f) {
+					dir = dx > 0f ? 1 : -1;
+					x += dir * Math.min(140f * (data.size / 56f) * dt, Math.abs(dx));
+					moving = true;
+					running = true;
+				}
+				break;
+			}
+			case FETCH_BACK: {
+				if (!ballCarried) {
+					setState(State.IDLE);
+					break;
+				}
+				float tx = hasLook ? lookX : (lastLookX >= 0f ? lastLookX : w / 2f);
+				float dx = tx - x;
+				if (Math.abs(dx) > 26f) {
+					dir = dx > 0f ? 1 : -1;
+					x += dir * Math.min(130f * (data.size / 56f) * dt, Math.abs(dx));
+					moving = true;
+					running = true;
+				} else {
+					// odkłada piłkę przed graczem
+					ballCarried = false;
+					bx = x + dir * 0.5f * data.size;
+					by = ground - 18f;
+					bvx = dir * 40f;
+					bvy = -150f;
+					data.happiness = Math.min(100f, data.happiness + 4f);
+					spawnHeart();
+					play(data.petType().soundHappy, 1.1f, 0.6f);
+					setState(State.HAPPY);
+				}
+				break;
+			}
+			case GO_BED: {
+				targetX = bedCenter();
+				float dx = targetX - x;
+				if (Math.abs(dx) < 4f) {
+					setState(State.SLEEP);
+				} else {
+					dir = dx > 0f ? 1 : -1;
+					x += dir * Math.min(55f * (data.size / 56f) * dt, Math.abs(dx));
+					moving = true;
+				}
+				break;
+			}
 			case HELD:
 				break;
 			case FALL:
@@ -470,6 +692,52 @@ public final class PetController {
 		x = Math.max(half, Math.min(w - half, x));
 		if (state != State.HELD && state != State.FALL) {
 			y = ground;
+		}
+
+		// stanie na posłaniu: zwierzak wchodzi na poduszkę
+		float liftTarget = 0f;
+		if (data.bedEnabled && state != State.HELD && state != State.FALL
+			&& Math.abs(x - bedCenter()) < bedWidth() / 2f - 6f) {
+			liftTarget = bedLift();
+		}
+		float liftStep = 70f * dt;
+		liftCur += Math.max(-liftStep, Math.min(liftStep, liftTarget - liftCur));
+
+		// piłka
+		if (ballActive) {
+			if (ballCarried) {
+				bx = x + dir * 0.55f * data.size;
+				by = y - liftCur - 0.28f * data.size;
+			} else if (ballHeld) {
+				float nvx = (ballTx - bx) / dt;
+				float nvy = (ballTy - by) / dt;
+				bvx = bvx * 0.5f + nvx * 0.5f;
+				bvy = bvy * 0.5f + nvy * 0.5f;
+				bx = ballTx;
+				by = ballTy;
+			} else {
+				bvy += 750f * dt;
+				bx += bvx * dt;
+				by += bvy * dt;
+				float floor = ground - 8f;
+				if (by > floor) {
+					by = floor;
+					bvy = Math.abs(bvy) > 60f ? -bvy * 0.55f : 0f;
+					bvx *= Math.max(0f, 1f - 2.5f * dt);
+				}
+				if (bx < 8f) {
+					bx = 8f;
+					bvx = -bvx * 0.6f;
+				}
+				if (bx > w - 8f) {
+					bx = w - 8f;
+					bvx = -bvx * 0.6f;
+				}
+				if (by < -200f) {
+					by = -200f;
+					bvy = 0f;
+				}
+			}
 		}
 
 		// animacja encji idzie w tempie ticków (20/s)
@@ -535,6 +803,66 @@ public final class PetController {
 	//  Rysowanie
 	// ------------------------------------------------------------------
 
+	private static int shade(int c, float f) {
+		int r = Math.min(255, Math.round(((c >> 16) & 255) * f));
+		int gr = Math.min(255, Math.round(((c >> 8) & 255) * f));
+		int b = Math.min(255, Math.round((c & 255) * f));
+		return 0xFF000000 | (r << 16) | (gr << 8) | b;
+	}
+
+	/** Posłanie (styl 0) albo kojec z płotkiem (styl 1), rysowane za zwierzakiem. */
+	private void drawBed(GuiGraphics g, int h) {
+		float px = data.size;
+		int gy = Math.round(h - data.groundOffset);
+		int bw = Math.round(bedWidth());
+		int x0 = Math.round(bedCenter()) - bw / 2;
+		int x1 = x0 + bw;
+		int h1 = Math.max(3, Math.round(0.07f * px));
+		int h2 = Math.max(4, Math.round(0.09f * px));
+		int rim = Math.max(2, Math.round(0.06f * px));
+		int rimW = Math.max(5, Math.round(0.10f * px));
+		int wood = 0xFF8B5A2B;
+		int woodDark = 0xFF5B3A1A;
+		int woodLight = 0xFFA8733A;
+		int col = BED_COLORS[Math.floorMod(data.bedColor, BED_COLORS.length)];
+
+		if (data.bedStyle == 1) {
+			// płotek kojca: słupki i dwie poprzeczki
+			int ph = Math.round(0.62f * px);
+			int post = Math.max(3, Math.round(0.05f * px));
+			int top = gy - ph;
+			g.fill(x0, top + 2, x1, top + 2 + post, wood);
+			g.fill(x0, top + 2 + post - 1, x1, top + 2 + post, woodDark);
+			int midY = top + ph / 2;
+			g.fill(x0, midY, x1, midY + post, wood);
+			g.fill(x0, midY + post - 1, x1, midY + post, woodDark);
+			for (int i = 0; i < 4; i++) {
+				int sx = x0 + (bw - post) * i / 3;
+				g.fill(sx, top, sx + post, gy, woodLight);
+				g.fill(sx + post - 1, top, sx + post, gy, woodDark);
+			}
+		}
+
+		// drewniana podstawa
+		g.fill(x0, gy - h1, x1, gy, wood);
+		g.fill(x0, gy - h1, x1, gy - h1 + 1, woodLight);
+		g.fill(x0, gy - 1, x1, gy, woodDark);
+
+		// poduszka w wybranym kolorze
+		int cy1 = gy - h1;
+		int cy0 = cy1 - h2;
+		g.fill(x0 + 1, cy0, x1 - 1, cy1, col);
+		g.fill(x0 + 1, cy0, x1 - 1, cy0 + 1, shade(col, 1.25f));
+		g.fill(x0 + 1, cy1 - 1, x1 - 1, cy1, shade(col, 0.75f));
+
+		// zawinięte brzegi po bokach
+		int rimCol = shade(col, 0.9f);
+		g.fill(x0, cy0 - rim, x0 + rimW, cy1, rimCol);
+		g.fill(x0, cy0 - rim, x0 + rimW, cy0 - rim + 1, shade(col, 1.25f));
+		g.fill(x1 - rimW, cy0 - rim, x1, cy1, rimCol);
+		g.fill(x1 - rimW, cy0 - rim, x1, cy0 - rim + 1, shade(col, 1.25f));
+	}
+
 	public void renderHud(GuiGraphics g, boolean screenOpen) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null || mc.player == null) {
@@ -558,15 +886,26 @@ public final class PetController {
 		if (state == State.HAPPY) {
 			hop = -Math.abs((float) Math.sin(stateTime * 9f)) * 0.3f * px;
 		}
-		float feet = y + hop;
+		float feet = y - liftCur + hop;
 		float cy = feet - bbH * px / 2f;
+
+		if (data.bedEnabled) {
+			drawBed(g, h);
+		}
 
 		// dokąd patrzy: za kursorem (gdy ekran otwarty), inaczej w kierunku marszu
 		float mx = x + dir * 100f;
 		float my = cy;
-		if (hasLook && state != State.WALK && state != State.CHASE && state != State.SLEEP && state != State.HELD) {
+		boolean busy = state == State.WALK || state == State.CHASE || state == State.SLEEP || state == State.HELD
+			|| state == State.FETCH_GO || state == State.FETCH_BACK || state == State.GO_BED;
+		if (hasLook && !busy) {
 			mx = lookX;
 			my = lookY;
+		}
+		// w trybie aportu patrzy na piłkę
+		if (fetchMode && ballActive && (state == State.IDLE || state == State.SIT)) {
+			mx = bx;
+			my = by;
 		}
 		if (state == State.SLEEP || state == State.EAT) {
 			my = cy + 120f;
@@ -617,6 +956,11 @@ public final class PetController {
 			int ix = Math.round(x + dir * 0.55f * px - 8f);
 			int iy = Math.round(feet - bbH * px * 0.35f - 8f + bob);
 			g.renderItem(eatingItem, ix, iy);
+		}
+
+		// piłka
+		if (ballActive) {
+			g.renderItem(ballStack, Math.round(bx - 8f), Math.round(by - 8f));
 		}
 
 		// cząsteczki: serduszka i Z

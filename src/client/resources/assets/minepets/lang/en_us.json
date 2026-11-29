@@ -2,17 +2,14 @@
 	"key.category.minepets.main": "MinePets",
 	"key.minepets.open": "Open pet menu",
 	"key.minepets.toggle": "Show / hide pet",
-
 	"minepets.screen.title": "MinePets",
-	"minepets.hint": "LMB: pet (drag over it to stroke)   RMB: hold and carry",
-
+	"minepets.hint": "LMB: pet, grab the ball or bed   RMB: hold and carry the pet",
 	"minepets.button.feed": "Feed",
 	"minepets.button.play": "Play",
 	"minepets.button.play.on": "Play: ON",
 	"minepets.button.sleep": "Sleep",
 	"minepets.button.settings": "Settings",
 	"minepets.button.close": "Close",
-
 	"minepets.setting.name": "Name",
 	"minepets.setting.type": "Pet: %s",
 	"minepets.setting.size": "Size: %s",
@@ -25,13 +22,10 @@
 	"minepets.pos.status": "Above bars",
 	"minepets.on": "ON",
 	"minepets.off": "OFF",
-
 	"minepets.food.tooltip": "%1$s (+%2$s food) %3$s",
 	"minepets.food.favorite": "★ favorite",
-
 	"minepets.say.hungry": "%s is hungry!",
 	"minepets.say.full": "%s is full!",
-
 	"minepets.state.idle": "Relaxing",
 	"minepets.state.walk": "Strolling",
 	"minepets.state.chase": "Chasing your cursor!",
@@ -41,5 +35,20 @@
 	"minepets.state.happy": "Very happy!",
 	"minepets.state.petted": "Enjoying the petting",
 	"minepets.state.held": "Being carried",
-	"minepets.state.fall": "Falling!"
+	"minepets.state.fall": "Falling!",
+	"minepets.button.fetch": "Fetch",
+	"minepets.button.fetch.on": "Fetch: ON",
+	"minepets.setting.bed": "Bed: %s",
+	"minepets.setting.bedcolor": "Bed color: %s",
+	"minepets.setting.bedstyle": "Style: %s",
+	"minepets.style.bed": "Bed",
+	"minepets.style.pen": "Pen",
+	"minepets.color.green": "Green",
+	"minepets.color.yellow": "Yellow",
+	"minepets.color.blue": "Blue",
+	"minepets.color.red": "Red",
+	"minepets.color.orange": "Orange",
+	"minepets.state.fetch_go": "Running after the ball!",
+	"minepets.state.fetch_back": "Bringing the ball",
+	"minepets.state.go_bed": "Going to bed"
 }
