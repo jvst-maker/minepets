@@ -45,50 +45,68 @@ public class PetScreen extends Screen {
 
 	private static final int PANEL_Y = 4;
 	private static final int PANEL_W = 340;
-	private static final int PANEL_H = 62;
+	private static final int PANEL_H = 86;
 
 	@Override
 	protected void init() {
 		int px = panelX();
-		int by = PANEL_Y + 38;
-		int bw = 52;
+		int bw = 80;
 		int gap = 4;
-		int x = px + 4;
+		int x0 = px + 4;
+		int row1 = PANEL_Y + 36;
+		int row2 = PANEL_Y + 60;
 
+		// rząd 1: karmienie i zabawy
 		addRenderableWidget(Button.builder(Component.translatable("minepets.button.feed"), b -> {
 			feedOpen = !feedOpen;
 			held = null;
-		}).bounds(x, by, bw, 20).build());
-		x += bw + gap;
+		}).bounds(x0, row1, bw, 20).build());
 
 		addRenderableWidget(Button.builder(playLabel(), b -> {
 			pet.setPlayMode(!pet.isPlayMode());
 			rebuildWidgets();
-		}).bounds(x, by, bw, 20).build());
-		x += bw + gap;
+		}).bounds(x0 + (bw + gap), row1, bw, 20).build());
 
-		addRenderableWidget(Button.builder(fetchLabel(), b -> {
+		addRenderableWidget(Button.builder(toyLabel(), b -> {
 			pet.setFetchMode(!pet.isFetchMode());
 			rebuildWidgets();
-		}).bounds(x, by, bw, 20).build());
-		x += bw + gap;
+		}).bounds(x0 + 2 * (bw + gap), row1, bw, 20).build());
+
+		addRenderableWidget(Button.builder(modeLabel("laser", pet.isLaserMode()), b -> {
+			pet.setLaserMode(!pet.isLaserMode());
+			rebuildWidgets();
+		}).bounds(x0 + 3 * (bw + gap), row1, bw, 20).build());
+
+		// rząd 2: chowany, spanie, ustawienia, zamknij
+		addRenderableWidget(Button.builder(modeLabel("hide", pet.isHideMode()), b -> {
+			pet.setHideMode(!pet.isHideMode());
+			rebuildWidgets();
+		}).bounds(x0, row2, bw, 20).build());
 
 		addRenderableWidget(Button.builder(Component.translatable("minepets.button.sleep"), b -> pet.toggleSleep())
-			.bounds(x, by, bw, 20).build());
-		x += bw + gap;
+			.bounds(x0 + (bw + gap), row2, bw, 20).build());
 
 		addRenderableWidget(Button.builder(Component.translatable("minepets.button.settings"), b -> {
 			settingsOpen = !settingsOpen;
 			rebuildWidgets();
-		}).bounds(x, by, bw, 20).build());
-		x += bw + gap;
+		}).bounds(x0 + 2 * (bw + gap), row2, bw, 20).build());
 
 		addRenderableWidget(Button.builder(Component.translatable("minepets.button.close"), b -> onClose())
-			.bounds(x, by, bw, 20).build());
+			.bounds(x0 + 3 * (bw + gap), row2, bw, 20).build());
 
 		if (settingsOpen) {
 			buildSettings(px);
 		}
+	}
+
+	/** Zabawka zależna od gatunku: kość (pies), kłębek (kot), piłka (lis). */
+	private Component toyLabel() {
+		Component name = Component.translatable("minepets.toy." + pet.data.petType().id);
+		return Component.translatable(pet.isFetchMode() ? "minepets.button.toy.on" : "minepets.button.toy", name);
+	}
+
+	private Component modeLabel(String key, boolean on) {
+		return Component.translatable(on ? "minepets.button." + key + ".on" : "minepets.button." + key);
 	}
 
 	private Component playLabel() {

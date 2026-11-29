@@ -1,5 +1,6 @@
 package com.minepets;
 
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.feline.Cat;
@@ -28,6 +29,19 @@ final class PetPoses {
 	static void tame(LivingEntity e) {
 		if (e instanceof TamableAnimal tamable) {
 			tamable.setTame(true, false);
+		}
+	}
+
+	/**
+	 * Przewrócenie na grzbiet (łapy w górze): gra odwraca moby o nazwie "Dinnerbone".
+	 * Nazwa nie jest pokazywana (zwierzak jest rysowany w HUD-zie).
+	 */
+	static void setUpsideDown(LivingEntity e, boolean on) {
+		boolean has = e.hasCustomName();
+		if (on && !has) {
+			e.setCustomName(Component.literal("Dinnerbone"));
+		} else if (!on && has) {
+			e.setCustomName(null);
 		}
 	}
 }

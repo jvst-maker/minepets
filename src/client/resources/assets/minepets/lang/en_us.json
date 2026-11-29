@@ -50,5 +50,21 @@
 	"minepets.color.orange": "Orange",
 	"minepets.state.fetch_go": "Running after the ball!",
 	"minepets.state.fetch_back": "Bringing the ball",
-	"minepets.state.go_bed": "Going to bed"
+	"minepets.state.go_bed": "Going to bed",
+	"minepets.button.toy": "%s",
+	"minepets.button.toy.on": "%s: ON",
+	"minepets.button.laser": "Laser",
+	"minepets.button.laser.on": "Laser: ON",
+	"minepets.button.hide": "Hide & seek",
+	"minepets.button.hide.on": "Hide & seek: ON",
+	"minepets.toy.wolf": "Bone",
+	"minepets.toy.cat": "Yarn",
+	"minepets.toy.fox": "Ball",
+	"minepets.say.belly": "%s wants a belly rub!",
+	"minepets.say.hide": "%s is hiding... find it!",
+	"minepets.say.found": "%s: You found me!",
+	"minepets.say.here": "%s: Here I am!",
+	"minepets.state.belly": "Belly rubs!",
+	"minepets.state.hide_go": "Looking for a hiding spot",
+	"minepets.state.hiding": "Hiding... find me!"
 }

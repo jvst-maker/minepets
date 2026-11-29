@@ -50,5 +50,21 @@
 	"minepets.color.orange": "Pomarańczowy",
 	"minepets.state.fetch_go": "Biegnie po piłkę!",
 	"minepets.state.fetch_back": "Przynosi piłkę",
-	"minepets.state.go_bed": "Idzie do posłania"
+	"minepets.state.go_bed": "Idzie do posłania",
+	"minepets.button.toy": "%s",
+	"minepets.button.toy.on": "%s: TAK",
+	"minepets.button.laser": "Laser",
+	"minepets.button.laser.on": "Laser: TAK",
+	"minepets.button.hide": "Chowany",
+	"minepets.button.hide.on": "Chowany: TAK",
+	"minepets.toy.wolf": "Kość",
+	"minepets.toy.cat": "Kłębek",
+	"minepets.toy.fox": "Piłka",
+	"minepets.say.belly": "%s chce drapania po brzuszku!",
+	"minepets.say.hide": "%s się chowa... znajdź go!",
+	"minepets.say.found": "%s: Znalazłeś mnie!",
+	"minepets.say.here": "%s: Tu jestem!",
+	"minepets.state.belly": "Drapanie brzuszka!",
+	"minepets.state.hide_go": "Szuka kryjówki",
+	"minepets.state.hiding": "Schowany... znajdź mnie!"
 }
