@@ -4,7 +4,7 @@ Mod kliencki: na HUD-zie chodzi prawdziwy **oswojony wilk, kot albo lis** (orygi
 tekstury i animacje z gry). Możesz go głaskać, karmić, bawić się z nim, nosić go i usypiać.
 
 ## Budowanie
-Potrzebujesz JDK 21 i internetu (pobierze Minecrafta, Fabric Loom i Fabric API).
+Potrzebujesz JDK 25 i internetu (pobierze Minecrafta, Fabric Loom i Fabric API).
 
     ./gradlew build          (Windows: gradlew.bat build)
 
