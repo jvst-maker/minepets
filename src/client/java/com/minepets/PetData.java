@@ -3,6 +3,8 @@ package com.minepets;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -20,9 +22,37 @@ public final class PetData {
 	public float hunger = 80f;
 	public float happiness = 80f;
 	public float energy = 100f;
+	/** czystość 0-100 (spada z czasem, mycie przywraca do 100) */
+	public float clean = 100f;
 	public long lastSeen = System.currentTimeMillis();
 
-	// ustawienia
+	// ubranka i akcesoria (indeks koloru z PetController.DYE, -1 = brak)
+	public int collar = -1;
+	/** 0 brak, 1 czapka imprezowa, 2 cylinder, 3 czapka Mikołaja, 4 korona */
+	public int hat = 0;
+	public int scarf = -1;
+	public int bow = -1;
+	/** 0 brak, 1 okrągłe, 2 przeciwsłoneczne, 3 serduszka */
+	public int glasses = 0;
+	/** kolor słuchawek, -1 = brak */
+	public int phones = -1;
+	/** ręczna korekta położenia akcesoriów (krok = 2 piksele GUI) */
+	public int accDx = 0;
+	public int accDy = 0;
+
+	/** doświadczenie więzi (zapisuje się zawsze, także gdy więź jest wyłączona) */
+	public float bondXp = 0f;
+
+	// --- ustawienia wspólne dla wszystkich zwierzaków (obowiązują wg pierwszego wpisu) ---
+	/** reakcje na świat: creeper, obrażenia, noc, deszcz */
+	/** system więzi i poziomów włączony */
+	public boolean bondEnabled = true;
+	/** poziom napełnienia misek 0..1 (wspólne, zapisywane w pierwszym wpisie) */
+	public float bowlFood = 1f;
+	public float bowlWater = 1f;
+	public boolean reactions = true;
+	/** w deszczu pojawia się daszek, pod który chowają się zwierzaki */
+	public boolean rainShelter = true;
 	public boolean visible = true;
 	public boolean wander = true;
 	public boolean showName = true;
@@ -39,6 +69,25 @@ public final class PetData {
 	public int bedStyle = 0;
 	/** pozycja środka posłania jako ułamek szerokości ekranu */
 	public float bedX = 0.12f;
+
+	/** Dodatkowe zwierzaki (drugi i trzeci). Używane tylko w pierwszym wpisie pliku. */
+	public List<PetData> extras = new ArrayList<>();
+
+	/** Kopiuje ustawienia wspólne z pierwszego zwierzaka. */
+	public void copySharedFrom(PetData m) {
+		visible = m.visible;
+		wander = m.wander;
+		showName = m.showName;
+		size = m.size;
+		groundOffset = m.groundOffset;
+		bedEnabled = m.bedEnabled;
+		bedColor = m.bedColor;
+		bedStyle = m.bedStyle;
+		bedX = m.bedX;
+		reactions = m.reactions;
+		bondEnabled = m.bondEnabled;
+		rainShelter = m.rainShelter;
+	}
 
 	public PetType petType() {
 		return PetType.byId(type);
@@ -65,17 +114,40 @@ public final class PetData {
 			d.name = d.petType().defaultName;
 		}
 		d.size = Math.max(24, Math.min(160, d.size));
-		// co się działo, gdy gra była wyłączona (ograniczone, żeby zwierzak nigdy nie "umierał")
-		float minutes = Math.min(240f, Math.max(0f, (System.currentTimeMillis() - d.lastSeen) / 60000f));
-		d.hunger = Math.max(Math.min(d.hunger, 15f), d.hunger - Math.min(minutes * 0.8f, 45f));
-		d.happiness = Math.max(Math.min(d.happiness, 15f), d.happiness - Math.min(minutes * 0.5f, 35f));
-		d.energy = Math.min(100f, d.energy + Math.min(minutes, 50f));
+		if (d.extras == null) {
+			d.extras = new ArrayList<>();
+		}
+		while (d.extras.size() > 2) {
+			d.extras.remove(d.extras.size() - 1);
+		}
+		d.decay();
+		for (PetData e : d.extras) {
+			if (e.name == null || e.name.isBlank()) {
+				e.name = e.petType().defaultName;
+			}
+			e.extras = null;
+			e.decay();
+		}
 		return d;
+	}
+
+	/** co się działo, gdy gra była wyłączona (ograniczone, żeby zwierzak nigdy nie "umierał") */
+	private void decay() {
+		float minutes = Math.min(240f, Math.max(0f, (System.currentTimeMillis() - lastSeen) / 60000f));
+		hunger = Math.max(Math.min(hunger, 15f), hunger - Math.min(minutes * 0.8f, 45f));
+		happiness = Math.max(Math.min(happiness, 15f), happiness - Math.min(minutes * 0.5f, 35f));
+		energy = Math.min(100f, energy + Math.min(minutes, 50f));
+		clean = Math.max(Math.min(clean, 20f), clean - Math.min(minutes * 0.3f, 40f));
 	}
 
 	public void save() {
 		try {
 			lastSeen = System.currentTimeMillis();
+			if (extras != null) {
+				for (PetData e : extras) {
+					e.lastSeen = lastSeen;
+				}
+			}
 			Files.writeString(path(), GSON.toJson(this));
 		} catch (IOException e) {
 			System.err.println("[MinePets] Nie udało się zapisać konfiguracji: " + e);

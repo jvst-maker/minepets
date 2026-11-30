@@ -32,3 +32,9 @@ Test w IDE: `./gradlew runClient`.
 ## Bez instalowania czegokolwiek (GitHub Actions)
 Wrzuć cały folder do nowego repozytorium na GitHubie. Zakładka **Actions** zbuduje mod sama,
 a gotowy `minepets-jar` pobierzesz z wyniku zadania (sekcja Artifacts).
+
+## Nowości: świat, ubranka, gromadka
+
+- Reakcje na świat (Ustawienia > Ogólne): creeper w pobliżu ostrzega, wybuch = zwierzak chowa się za paskiem, strata życia = skamle, noc = śpi w posłaniu, deszcz = pojawia się daszek i zwierzaki chowają się pod nim.
+- Ubranka (Ustawienia > Ubranka): obroża, szalik, kokardka, 4 czapki. Strzałki < > ^ v korygują położenie.
+- Zwierzaki (Ustawienia > Zwierzaki): od 1 do 3 zwierzaków; kliknij zwierzaka, żeby go wybrać. Bawią się ze sobą w berka.

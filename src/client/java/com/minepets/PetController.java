@@ -25,18 +25,22 @@ import net.minecraft.world.item.Items;
  * modele w ekwipunku. Animacja chodu pochodzi z oryginalnych modeli.
  */
 public final class PetController {
-	public enum State { IDLE, WALK, CHASE, SIT, SLEEP, EAT, HAPPY, PETTED, HELD, FALL, FETCH_GO, FETCH_BACK, GO_BED, BELLY, HIDE_GO, HIDING }
+	public enum State { IDLE, WALK, CHASE, SIT, SLEEP, EAT, HAPPY, PETTED, HELD, FALL, FETCH_GO, FETCH_BACK, GO_BED, BELLY, HIDE_GO, HIDING,
+		WHIMPER, SHELTER_GO, SHELTER, SOCIAL_GO, FLEE, YAWN, TRICK,
+		BOWL_GO, BOWL, BATH_GO, BATH, SHAKE }
 
 	/** zielony, żółty, niebieski, czerwony, pomarańczowy (kolory barwników z gry) */
+	/** kolory barwników: czerwony, pomarańczowy, żółty, limonkowy, zielony, błękitny, niebieski, fioletowy, różowy, biały, czarny */
+	public static final int[] DYE = {0xFFB02E26, 0xFFF9801D, 0xFFFED83D, 0xFF80C71F, 0xFF5E7C16, 0xFF169C9C, 0xFF3C44AA,
+		0xFF8932B8, 0xFFF38BAA, 0xFFF9FFFE, 0xFF1D1D21};
+	public static final String[] DYE_KEYS = {"red", "orange", "yellow", "lime", "green", "cyan", "blue", "purple", "pink",
+		"white", "black"};
+
 	public static final int[] BED_COLORS = {0xFF5E7C16, 0xFFFED83D, 0xFF3C44AA, 0xFFB02E26, 0xFFF9801D};
 
-	private static final PetController INSTANCE = new PetController();
-
-	public static PetController get() {
-		return INSTANCE;
-	}
-
-	public final PetData data = PetData.load();
+	public final PetData data;
+	/** numer zwierzaka (0 = pierwszy) */
+	final int index;
 
 	private State state = State.IDLE;
 	private float stateTime;
@@ -107,6 +111,37 @@ public final class PetController {
 	private float strokeWindow;
 	private final ItemStack boneStack = new ItemStack(Items.BONE);
 
+	// reakcje na świat
+	private boolean scared;
+	private float scaredT;
+	private float whimperCd;
+	private boolean sleepByNight;
+	private float idleSince;
+	private float tearTimer;
+	private float bondTick;
+
+	// miski i kąpiel
+	private int bowlKind;
+	private boolean bathMode;
+	private float scrubT;
+	private float foam;
+	private boolean washed;
+	private float rinseT;
+	private float splashT;
+	private float dirtyCd;
+	private int trickKind;
+
+	// zabawa z innymi zwierzakami
+	private PetController partner;
+	private float socialT;
+	private int tagRounds;
+	private float tagCd;
+	private float fleeTx;
+
+	// ostatnie wymiary (do rysowania nakładek)
+	private float lastFeet;
+	private float lastBbH;
+
 	// posłanie
 	private float liftCur;
 	private int lastW;
@@ -137,9 +172,14 @@ public final class PetController {
 		boolean heart;
 		/** niezerowy = okruszek jedzenia w tym kolorze (ARGB) */
 		int color;
+		/** przyspieszenie w dół dla cząsteczek kolorowych (ujemne = unoszą się, np. bąbelki) */
+		float grav = 240f;
 	}
 
-	private PetController() {
+	PetController(PetData data, int index) {
+		this.data = data;
+		this.index = index;
+		this.x = -1f;
 	}
 
 	// ------------------------------------------------------------------
@@ -173,6 +213,9 @@ public final class PetController {
 		}
 		if (keep != 'h' && hideMode) {
 			stopHide();
+		}
+		if (keep != 'b' && bathMode) {
+			setBathMode(false);
 		}
 	}
 
@@ -221,15 +264,19 @@ public final class PetController {
 
 	private void stopHide() {
 		hideMode = false;
-		if (state == State.HIDE_GO || state == State.HIDING) {
+		if (!scared && (state == State.HIDE_GO || state == State.HIDING)) {
 			setState(State.IDLE);
 		}
 	}
 
 	private void found() {
+		boolean wasScared = scared;
+		addBond(6f);
+		scared = false;
+		scaredT = 0f;
 		hideMode = false;
 		data.happiness = Math.min(100f, data.happiness + 10f);
-		say(Component.translatable("minepets.say.found", data.name), 3.5f);
+		say(Component.translatable(wasScared ? "minepets.say.comfort" : "minepets.say.found", data.name), 3.5f);
 		play(data.petType().soundHappy, 1.2f, 0.7f);
 		spawnHeart();
 		spawnHeart();
@@ -343,6 +390,12 @@ public final class PetController {
 		return Math.max(half, Math.min(Math.max(half, lastW - half), data.bedX * lastW));
 	}
 
+	/** Przesunięcie na posłaniu, żeby kilka zwierzaków nie leżało dokładnie w tym samym miejscu. */
+	private float bedOffset() {
+		int n = PetManager.get().count();
+		return (index - (n - 1) / 2f) * 0.45f * data.size;
+	}
+
 	private float bedLift() {
 		return (BED_H - BED_FEET_ROW) * bedCell();
 	}
@@ -358,13 +411,15 @@ public final class PetController {
 
 	public void setBedX(double mx) {
 		if (lastW > 0) {
-			data.bedX = (float) Math.max(0.05, Math.min(0.95, mx / lastW));
+			float v = (float) Math.max(0.05, Math.min(0.95, mx / lastW));
+			data.bedX = v;
+			PetManager.get().main().bedX = v;
 		}
 	}
 
 	private void startSleep() {
-		if (data.bedEnabled && lastW > 0 && Math.abs(bedCenter() - x) > 24f) {
-			targetX = bedCenter();
+		if (data.bedEnabled && lastW > 0 && Math.abs(bedCenter() + bedOffset() - x) > 24f) {
+			targetX = bedCenter() + bedOffset();
 			setState(State.GO_BED);
 		} else {
 			setState(State.SLEEP);
@@ -401,6 +456,8 @@ public final class PetController {
 		}
 		wake();
 		data.happiness = Math.min(100f, data.happiness + 1f);
+		addBond(0.5f);
+		countRub();
 		petReaction();
 	}
 
@@ -412,23 +469,28 @@ public final class PetController {
 		}
 		wake();
 		data.happiness = Math.min(100f, data.happiness + 2.5f);
-		// dłuższe głaskanie: zwierzak przewraca się na grzbiet i prosi o drapanie brzuszka
-		strokeWindow = 2.5f;
-		strokeCount++;
-		if (state != State.BELLY && strokeCount >= 7 && state != State.HELD && state != State.FALL
-			&& state != State.EAT) {
-			setState(State.BELLY);
-			petTimer = 1.2f;
-			say(Component.translatable("minepets.say.belly", data.name), 3f);
-			play(data.petType().soundHappy, 1.0f, 0.6f);
-		}
+		addBond(1f);
+		countRub();
 		petReaction();
 		spawnHeart();
 	}
 
+	/** Dłuższe głaskanie albo szybkie klikanie: zwierzak przewraca się na grzbiet i prosi o brzuszek. */
+	private void countRub() {
+		strokeWindow = 3f;
+		strokeCount++;
+		if (state != State.BELLY && strokeCount >= 4 && state != State.HELD && state != State.FALL
+			&& state != State.EAT) {
+			setState(State.BELLY);
+			petTimer = 1.5f;
+			say(Component.translatable("minepets.say.belly", data.name), 3f);
+			play(data.petType().soundHappy, 1.0f, 0.6f);
+		}
+	}
+
 	private void petReaction() {
 		if (state == State.BELLY) {
-			petTimer = 1.2f;
+			petTimer = 1.5f;
 		} else if (state != State.HELD && state != State.FALL && state != State.EAT) {
 			if (state != State.PETTED) {
 				setState(State.PETTED);
@@ -460,6 +522,7 @@ public final class PetController {
 		data.hunger = Math.min(100f, data.hunger + food.nutrition());
 		data.happiness = Math.min(100f, data.happiness + food.joy() + (food.favorite() ? 8 : 0));
 		eatingItem = food.stack();
+		addBond(food.favorite() ? 5f : 3f);
 		eatSounds = 0;
 		setState(State.EAT);
 		return true;
@@ -523,10 +586,362 @@ public final class PetController {
 	}
 
 	// ------------------------------------------------------------------
+	//  Reakcje na świat i zabawa z innymi zwierzakami
+	// ------------------------------------------------------------------
+
+	private boolean modeActive() {
+		return playMode || fetchMode || laserMode || hideMode || bathMode;
+	}
+
+	private boolean busyState() {
+		return state == State.HELD || state == State.FALL || state == State.EAT || state == State.HIDING
+			|| state == State.HIDE_GO || state == State.BELLY || state == State.BATH_GO || state == State.BATH
+			|| state == State.SHAKE;
+	}
+
+	/** Czy zwierzak może się teraz bawić z kolegą. */
+	boolean canPlay() {
+		return (state == State.IDLE || state == State.WALK || state == State.SIT || state == State.FLEE) && !modeActive()
+			&& !scared;
+	}
+
+	void flee(float fromX) {
+		float w = lastW > 0 ? lastW : 400f;
+		float half = data.size * 0.6f;
+		float side = x >= fromX ? 1f : -1f;
+		float t = x + side * (110f + rng.nextFloat() * 100f);
+		if (t < half + 30f || t > w - half - 30f) {
+			t = x - side * (110f + rng.nextFloat() * 100f);
+		}
+		fleeTx = Math.max(half, Math.min(w - half, t));
+		setState(State.FLEE);
+	}
+
+	void joyWith() {
+		if (canPlay()) {
+			spawnHeart();
+			data.happiness = Math.min(100f, data.happiness + 6f);
+			setState(State.HAPPY);
+		}
+	}
+
+	/** Creeper blisko: zwierzak ostrzega. */
+	void alert() {
+		if (busyState() || state == State.SLEEP) {
+			return;
+		}
+		say(Component.translatable("minepets.say.creeper", data.name), 3.5f);
+		play(data.petType().soundHungry, 1.3f, 0.5f);
+	}
+
+	/** Wybuch creepera: zwierzak chowa się za paskiem szybkiego dostępu. */
+	void scare(float seconds) {
+		if (state == State.HELD || state == State.FALL) {
+			return;
+		}
+		scared = true;
+		scaredT = seconds;
+		partner = null;
+		float w = lastW > 0 ? lastW : 400f;
+		hideSpotX = w / 2f + (index - (PetManager.get().count() - 1) / 2f) * 70f;
+		say(Component.translatable("minepets.say.boom", data.name), 3f);
+		play(data.petType().soundHungry, 1.5f, 0.6f);
+		eatingItem = ItemStack.EMPTY;
+		setState(State.HIDE_GO);
+	}
+
+	/** Gracz stracił życie: zwierzak skamle. */
+	void whimper() {
+		if (scared || whimperCd > 0f || busyState()) {
+			return;
+		}
+		whimperCd = 5f;
+		wake();
+		data.happiness = Math.max(0f, data.happiness - 2f);
+		say(Component.translatable("minepets.say.whimper", data.name), 3.5f);
+		play(data.petType().soundHungry, 0.9f, 0.55f);
+		tearTimer = 0f;
+		setState(State.WHIMPER);
+	}
+
+	// ---- miski ----
+
+	private int bowlSide() {
+		return bedCenter() < lastW / 2f ? 1 : -1;
+	}
+
+	/** Środek miski: 0 jedzenie, 1 woda; stoją obok posłania. */
+	float bowlCenter(int kind) {
+		int c = bedCell();
+		float edge = bedCenter() + bowlSide() * bedWidth() / 2f;
+		float cx = edge + bowlSide() * (6 * c + 8 + kind * (12 * c + 8));
+		return Math.max(6f * c, Math.min(lastW - 6f * c, cx));
+	}
+
+	float groundY() {
+		return lastH - data.groundOffset;
+	}
+
+	private float bowlLevel(int kind) {
+		PetData m = PetManager.get().main();
+		return kind == 0 ? m.bowlFood : m.bowlWater;
+	}
+
+	private void goBowl(int kind) {
+		bowlKind = kind;
+		setState(State.BOWL_GO);
+	}
+
+	void playSound(String id, float pitch, float vol) {
+		play(id, pitch, vol);
+	}
+
+	void drawBowls(GuiGraphics g, int h) {
+		PetData m = PetManager.get().main();
+		int c = bedCell();
+		int gy = Math.round(h - data.groundOffset);
+		for (int k = 0; k < 2; k++) {
+			int cx = Math.round(bowlCenter(k));
+			int bw = 12 * c;
+			int x0 = cx - bw / 2;
+			int y0 = gy - 5 * c;
+			int col = k == 0 ? 0xFFB04A3A : 0xFF3C6EB4;
+			float lvl = k == 0 ? m.bowlFood : m.bowlWater;
+			int dark = shade(col, 0.3f);
+			// korpus
+			g.fill(x0 - 1, y0 + c, x0 + bw + 1, gy, dark);
+			g.fill(x0, y0 + c + 1, x0 + bw, gy - 1, col);
+			g.fill(x0, y0 + c + 1, x0 + bw, y0 + c + 2, mix(col, 0.35f));
+			// kopiec jedzenia nad krawędzią
+			if (k == 0 && lvl > 0.02f) {
+				int mound = Math.round(lvl * 3 * c);
+				g.fill(x0 + c, y0 - mound, x0 + bw - c, y0, 0xFF8B5A2B);
+				for (int i = x0 + c; i < x0 + bw - c; i += 2 * c) {
+					g.fill(i, y0 - mound, i + c, y0 - mound + c, 0xFFA8733A);
+				}
+			}
+			// krawędź i otwór
+			g.fill(x0 - 1, y0 - 1, x0 + bw + 1, y0 + c, dark);
+			int inside = 0xFF2A1A12;
+			if (k == 1 && lvl > 0.02f) {
+				inside = 0xFF3F76E4;
+			} else if (k == 0 && lvl > 0.02f) {
+				inside = 0xFF8B5A2B;
+			}
+			g.fill(x0 + 1, y0, x0 + bw - 1, y0 + c, inside);
+			if (k == 1 && lvl > 0.02f) {
+				g.fill(x0 + 1, y0, x0 + bw - 1, y0 + 1, 0xFF8FB8FF);
+			}
+		}
+	}
+
+	// ---- kąpiel ----
+
+	public boolean isBathMode() {
+		return bathMode;
+	}
+
+	float scaled() {
+		return data.size * data.petType().sizeMul;
+	}
+
+	/** Wysokość wody w basenie (px). */
+	float tubHeight() {
+		return Math.max(20f, 0.5f * lastBbH * scaled() + 4f);
+	}
+
+	float tubHalfWidth() {
+		return 0.6f * scaled() + 16f;
+	}
+
+	float foamLevel() {
+		return foam;
+	}
+
+	public boolean isBathing() {
+		return state == State.BATH;
+	}
+
+	public void setBathMode(boolean on) {
+		if (on) {
+			PetController other = PetManager.get().bathingPet();
+			if (other != null && other != this) {
+				say(Component.translatable("minepets.say.bathbusy", data.name), 3f);
+				return;
+			}
+			if (state == State.HELD || state == State.FALL || state == State.EAT) {
+				return;
+			}
+			disableOthers('b');
+			wake();
+			scared = false;
+			bathMode = true;
+			setState(State.BATH_GO);
+		} else {
+			bathMode = false;
+			if (state == State.BATH_GO || state == State.BATH || state == State.SHAKE) {
+				setState(State.IDLE);
+			}
+		}
+	}
+
+	/** Szorowanie gąbką (co klatkę, gdy gracz szoruje zwierzaka). Po 5 sekundach zwierzak jest czysty. */
+	public void scrubTick(float dt) {
+		if (state != State.BATH || washed) {
+			return;
+		}
+		scrubT += dt;
+		foam = Math.min(1f, scrubT / 3f);
+		if (((int) (scrubT * 4f)) != ((int) ((scrubT - dt) * 4f))) {
+			spawnBubble();
+			spawnBubble();
+			play("entity.generic.swim", 1.6f, 0.2f);
+		}
+		if (scrubT >= 5f) {
+			washed = true;
+			rinseT = 1.6f;
+			data.clean = 100f;
+			data.happiness = Math.min(100f, data.happiness + 12f);
+			addBond(5f);
+			say(Component.translatable("minepets.say.washed", data.name), 3.5f);
+			for (int i = 0; i < 3; i++) {
+				spawnHeart();
+			}
+		}
+	}
+
+	private void spawnDroplet(boolean fromWater) {
+		Particle p = new Particle();
+		p.x = x + (rng.nextFloat() - 0.5f) * data.size * 0.8f;
+		p.y = fromWater ? groundY() - tubHeight() : hy0 + 0.4f * data.size;
+		p.vx = (rng.nextFloat() - 0.5f) * 110f;
+		p.vy = -50f - rng.nextFloat() * 60f;
+		p.life = 0.7f;
+		p.color = 0xFF9CC8FF;
+		particles.add(p);
+	}
+
+	private void spawnBubble() {
+		Particle p = new Particle();
+		p.x = x + (rng.nextFloat() - 0.5f) * data.size * 0.9f;
+		p.y = groundY() - tubHeight() * (0.2f + 0.7f * rng.nextFloat());
+		p.vx = (rng.nextFloat() - 0.5f) * 10f;
+		p.vy = -14f;
+		p.life = 0.9f + rng.nextFloat() * 0.5f;
+		p.color = 0xCCFFFFFF;
+		p.grav = -25f;
+		particles.add(p);
+	}
+
+	/** Piana na sierści i brud (rysowane po zwierzaku). */
+	private void drawFoamAndDirt(GuiGraphics g) {
+		float w = hx1 - hx0;
+		float hgt = hy1 - hy0;
+		if (foam > 0.02f) {
+			int n = Math.round(foam * 22);
+			for (int i = 0; i < n; i++) {
+				float fx = hx0 + ((i * 37) % 100) / 100f * w;
+				float fy = hy0 + ((i * 53) % 100) / 100f * hgt * 0.85f;
+				int s = 3 + (i % 3);
+				int ix = Math.round(fx);
+				int iy = Math.round(fy + (float) Math.sin(System.nanoTime() / 2.0e8 + i) * 1.2f);
+				g.fill(ix, iy, ix + s, iy + s, 0xF0FFFFFF);
+				g.fill(ix, iy + s - 1, ix + s, iy + s, 0xFFCFE6FF);
+			}
+		} else if (data.clean < 40f && state != State.BATH && state != State.SHAKE) {
+			int n = Math.round((40f - data.clean) / 5f);
+			for (int i = 0; i < n; i++) {
+				int ix = Math.round(hx0 + ((i * 41 + 13) % 100) / 100f * w);
+				int iy = Math.round(hy0 + 0.3f * hgt + ((i * 29) % 100) / 100f * hgt * 0.6f);
+				g.fill(ix, iy, ix + 3, iy + 2, 0xB06B4A2B);
+			}
+		}
+	}
+
+	/** Dodaje doświadczenie więzi (tylko gdy system jest włączony) i ogłasza nowy poziom. */
+	void addBond(float xp) {
+		if (!Bond.enabled()) {
+			return;
+		}
+		int before = Bond.levelOf(data);
+		data.bondXp += xp;
+		int after = Bond.levelOf(data);
+		if (after > before) {
+			say(Component.translatable("minepets.say.levelup", data.name, after), 4.5f);
+			play(data.petType().soundHappy, 1.3f, 0.6f);
+			spawnHeart();
+			spawnHeart();
+			spawnHeart();
+		}
+	}
+
+	/** Sztuczka: 1 skok, 2 taniec. Wymaga odpowiedniego poziomu więzi. */
+	public boolean doTrick(int kind) {
+		if (!Bond.ok(data, kind == 1 ? Bond.JUMP_REQ : Bond.DANCE_REQ)) {
+			return false;
+		}
+		if (!(state == State.IDLE || state == State.WALK || state == State.SIT || state == State.HAPPY)) {
+			return false;
+		}
+		trickKind = kind;
+		play(data.petType().soundHappy, 1.2f, 0.6f);
+		setState(State.TRICK);
+		return true;
+	}
+
+	/** Południe: zwierzak ziewa i przeciąga się. */
+	void yawn() {
+		if ((state == State.IDLE || state == State.WALK || state == State.SIT) && !modeActive()) {
+			say(Component.translatable("minepets.say.yawn", data.name), 3f);
+			play(data.petType().soundPet, 0.7f, 0.5f);
+			setState(State.YAWN);
+		}
+	}
+
+	private boolean shelterWanted() {
+		return PetManager.get().isRaining() && data.rainShelter && !modeActive();
+	}
+
+	/** Noc, deszcz: zachowania zależne od świata. */
+	private void reactToWorld() {
+		PetManager m = PetManager.get();
+		boolean calm = state == State.IDLE || state == State.WALK || state == State.SIT;
+		if (m.isRaining() && data.rainShelter && !modeActive() && calm) {
+			setState(State.SHELTER_GO);
+			return;
+		}
+		if (m.isNight() && idleSince > 8f && !modeActive()
+			&& (calm || state == State.SHELTER || state == State.SHELTER_GO)) {
+			sleepByNight = true;
+			startSleep();
+			return;
+		}
+		if (!m.isNight() && sleepByNight && (state == State.SLEEP || state == State.GO_BED)) {
+			sleepByNight = false;
+			say(Component.translatable("minepets.say.morning", data.name), 3.5f);
+			play(data.petType().soundHappy, 1.0f, 0.5f);
+			setState(State.YAWN);
+		}
+	}
+
+	private void spawnTear() {
+		Particle p = new Particle();
+		p.x = x + dir * 0.18f * data.size + (rng.nextFloat() - 0.5f) * 4f;
+		p.y = Math.max(0f, hy0 + 0.25f * data.size);
+		p.vx = dir * 6f;
+		p.vy = 6f;
+		p.life = 0.8f;
+		p.color = 0xFF7FB2FF;
+		particles.add(p);
+	}
+
+	// ------------------------------------------------------------------
 	//  Logika
 	// ------------------------------------------------------------------
 
 	private void wake() {
+		idleSince = 0f;
+		sleepByNight = false;
 		if (state == State.SLEEP || state == State.GO_BED) {
 			setState(State.IDLE);
 		}
@@ -615,6 +1030,32 @@ public final class PetController {
 			startSleep();
 			return;
 		}
+		PetData bowls = PetManager.get().main();
+		if (!modeActive()) {
+			if (data.hunger < 60f && bowls.bowlFood > 0.05f && rng.nextFloat() < 0.5f) {
+				goBowl(0);
+				return;
+			}
+			if (bowls.bowlWater > 0.05f && rng.nextFloat() < 0.1f) {
+				goBowl(1);
+				return;
+			}
+			if (data.clean < 25f && dirtyCd <= 0f) {
+				dirtyCd = 60f;
+				say(Component.translatable("minepets.say.dirty", data.name), 4f);
+			}
+		}
+		if (data.wander && PetManager.get().count() > 1 && !modeActive() && rng.nextFloat() < 0.3f) {
+			PetController other = PetManager.get().randomOther(this);
+			if (other != null && other.canPlay()) {
+				partner = other;
+				socialT = 0f;
+				tagRounds = 0;
+				tagCd = 0.6f;
+				setState(State.SOCIAL_GO);
+				return;
+			}
+		}
 		float r = rng.nextFloat();
 		if (data.wander && r < 0.55f) {
 			float half = data.size * 0.6f;
@@ -648,7 +1089,7 @@ public final class PetController {
 		lastW = w;
 		lastH = h;
 		if (x < 0f) {
-			x = w * 0.3f;
+			x = w * (0.3f + 0.2f * index);
 			y = h - data.groundOffset;
 		}
 		update(dt, w, h);
@@ -671,6 +1112,14 @@ public final class PetController {
 
 		stateTime += dt;
 		batCd -= dt;
+		tagCd -= dt;
+		dirtyCd -= dt;
+		data.clean = Math.max(0f, data.clean - dt / 90f);
+		whimperCd -= dt;
+		scaredT -= dt;
+		boolean calmState = state == State.IDLE || state == State.WALK || state == State.SIT || state == State.SHELTER
+			|| state == State.SHELTER_GO;
+		idleSince = calmState ? idleSince + dt : 0f;
 		strokeWindow -= dt;
 		if (strokeWindow <= 0f) {
 			strokeCount = 0;
@@ -717,6 +1166,11 @@ public final class PetController {
 		hungryCd -= dt;
 		bubbleTime -= dt;
 		saveTimer += dt;
+		bondTick += dt;
+		if (bondTick >= 60f) {
+			bondTick = 0f;
+			addBond(1f);
+		}
 		if (saveTimer > 30f) {
 			saveTimer = 0f;
 			data.save();
@@ -790,7 +1244,7 @@ public final class PetController {
 					zzzTimer = 1.3f;
 					spawnZ();
 				}
-				if (data.energy >= 98f || stateTime > 180f) {
+				if ((data.energy >= 98f || stateTime > 180f) && !(sleepByNight && PetManager.get().isNight())) {
 					setState(State.IDLE);
 				}
 				break;
@@ -834,7 +1288,7 @@ public final class PetController {
 				}
 				// złapanie: piłka w obrysie zwierzaka (także w locie)
 				boolean caught = batCd <= 0f && bx >= hx0 && bx <= hx1 && by >= hy0 && by <= hy1 + 10f;
-				if (caught && data.petType() == PetType.CAT) {
+				if (caught && data.petType().isFeline()) {
 					// kot nie aportuje: trąca kłębek łapką i biegnie za nim dalej
 					bvx = dir * (260f + rng.nextFloat() * 160f);
 					bvy = -180f - rng.nextFloat() * 80f;
@@ -882,6 +1336,7 @@ public final class PetController {
 					bvx = dir * 40f;
 					bvy = -150f;
 					data.happiness = Math.min(100f, data.happiness + 4f);
+					addBond(3f);
 					spawnHeart();
 					play(data.petType().soundHappy, 1.1f, 0.6f);
 					setState(State.HAPPY);
@@ -889,7 +1344,7 @@ public final class PetController {
 				break;
 			}
 			case GO_BED: {
-				targetX = bedCenter();
+				targetX = bedCenter() + bedOffset();
 				float dx = targetX - x;
 				if (Math.abs(dx) < 4f) {
 					setState(State.SLEEP);
@@ -912,7 +1367,7 @@ public final class PetController {
 				}
 				break;
 			case HIDE_GO: {
-				if (!hideMode) {
+				if (!hideMode && !scared) {
 					setState(State.IDLE);
 					break;
 				}
@@ -928,7 +1383,16 @@ public final class PetController {
 				break;
 			}
 			case HIDING:
-				if (!hideMode) {
+				if (scared) {
+					if (scaredT <= 0f) {
+						scared = false;
+						say(Component.translatable("minepets.say.calm", data.name), 3.5f);
+						play(data.petType().soundHappy, 1.0f, 0.5f);
+						if (!hideMode) {
+							setState(State.HAPPY);
+						}
+					}
+				} else if (!hideMode) {
 					setState(State.IDLE);
 				} else if (stateTime > 90f) {
 					// nikt nie znalazł: sam wychodzi
@@ -938,6 +1402,203 @@ public final class PetController {
 					setState(State.HAPPY);
 				}
 				break;
+			case WHIMPER:
+				tearTimer -= dt;
+				if (tearTimer <= 0f) {
+					tearTimer = 0.28f;
+					spawnTear();
+				}
+				if (stateTime > 2.8f) {
+					setState(State.IDLE);
+				}
+				break;
+			case BOWL_GO: {
+				float dx = bowlCenter(bowlKind) - x;
+				if (Math.abs(dx) < 4f) {
+					if (bowlLevel(bowlKind) <= 0.05f) {
+						say(Component.translatable("minepets.say.bowlempty", data.name), 3f);
+						setState(State.IDLE);
+					} else {
+						eatSounds = 0;
+						setState(State.BOWL);
+					}
+				} else {
+					dir = dx > 0f ? 1 : -1;
+					x += dir * Math.min(60f * (data.size / 56f) * dt, Math.abs(dx));
+					moving = true;
+				}
+				break;
+			}
+			case BOWL: {
+				if (eatSounds < 3 && stateTime > 0.4f + eatSounds * 0.6f) {
+					eatSounds++;
+					play(bowlKind == 0 ? "entity.generic.eat" : "entity.generic.drink", 0.9f + rng.nextFloat() * 0.3f, 0.5f);
+					if (bowlKind == 0) {
+						spawnCrumbs();
+					} else {
+						for (int i = 0; i < 3; i++) {
+							spawnDroplet(false);
+						}
+					}
+				}
+				if (stateTime > 2.4f) {
+					PetData m = PetManager.get().main();
+					if (bowlKind == 0) {
+						float take = Math.min(m.bowlFood, 0.25f);
+						m.bowlFood -= take;
+						data.hunger = Math.min(100f, data.hunger + take * 100f);
+						data.happiness = Math.min(100f, data.happiness + 2f);
+					} else {
+						float take = Math.min(m.bowlWater, 0.12f);
+						m.bowlWater -= take;
+						data.happiness = Math.min(100f, data.happiness + 1f);
+					}
+					setState(State.IDLE);
+				}
+				break;
+			}
+			case BATH_GO: {
+				if (!bathMode) {
+					setState(State.IDLE);
+					break;
+				}
+				float dx = PetManager.get().tubX(this) - x;
+				if (Math.abs(dx) < 4f) {
+					scrubT = 0f;
+					foam = 0f;
+					washed = false;
+					rinseT = 0f;
+					setState(State.BATH);
+				} else {
+					dir = dx > 0f ? 1 : -1;
+					x += dir * Math.min(70f * (data.size / 56f) * dt, Math.abs(dx));
+					moving = true;
+				}
+				break;
+			}
+			case BATH: {
+				if (!bathMode) {
+					setState(State.IDLE);
+					break;
+				}
+				// taplanie się w wodzie
+				dir = ((int) (stateTime * 1.4f)) % 2 == 0 ? 1 : -1;
+				splashT -= dt;
+				if (splashT <= 0f) {
+					splashT = 0.3f;
+					spawnDroplet(true);
+					spawnBubble();
+					if (rng.nextInt(3) == 0) {
+						play("entity.generic.splash", 1.3f, 0.22f);
+					}
+				}
+				if (washed) {
+					rinseT -= dt;
+					foam = Math.max(0f, rinseT / 1.6f);
+					if (rinseT <= 0f) {
+						setState(State.SHAKE);
+						play(data.petType().soundHappy, 1.1f, 0.6f);
+					}
+				} else if (stateTime > 180f) {
+					bathMode = false;
+					setState(State.IDLE);
+				}
+				break;
+			}
+			case SHAKE:
+				if (((int) (stateTime * 12f)) != ((int) ((stateTime - dt) * 12f))) {
+					spawnDroplet(false);
+					spawnDroplet(false);
+				}
+				if (stateTime > 1.5f) {
+					bathMode = false;
+					data.happiness = Math.min(100f, data.happiness + 3f);
+					spawnHeart();
+					setState(State.HAPPY);
+				}
+				break;
+			case TRICK:
+				if (trickKind == 2 && ((int) (stateTime * 2.5f)) != ((int) ((stateTime - dt) * 2.5f))) {
+					dir = -dir;
+				}
+				if (((int) (stateTime * 2f)) != ((int) ((stateTime - dt) * 2f))) {
+					spawnHeart();
+				}
+				if (stateTime > 2.4f) {
+					data.happiness = Math.min(100f, data.happiness + 5f);
+					addBond(2f);
+					setState(State.HAPPY);
+				}
+				break;
+			case YAWN:
+				if (stateTime > 2.2f) {
+					setState(State.IDLE);
+				}
+				break;
+			case SHELTER_GO: {
+				if (!shelterWanted()) {
+					setState(State.IDLE);
+					break;
+				}
+				float dx = PetManager.get().shelterX(this) - x;
+				if (Math.abs(dx) < 4f) {
+					setState(State.SHELTER);
+				} else {
+					dir = dx > 0f ? 1 : -1;
+					x += dir * Math.min(90f * (data.size / 56f) * dt, Math.abs(dx));
+					moving = true;
+					running = true;
+				}
+				break;
+			}
+			case SHELTER:
+				if (!shelterWanted()) {
+					setState(State.IDLE);
+				}
+				break;
+			case SOCIAL_GO: {
+				socialT += dt;
+				if (partner == null || !partner.canPlay() || socialT > 14f || modeActive()) {
+					partner = null;
+					setState(State.IDLE);
+					break;
+				}
+				float dx = partner.x - x;
+				float gap = 0.7f * data.size;
+				if (Math.abs(dx) > gap) {
+					dir = dx > 0f ? 1 : -1;
+					x += dir * Math.min(130f * (data.size / 56f) * dt, Math.abs(dx) - gap + 1f);
+					moving = true;
+					running = true;
+				} else if (tagCd <= 0f) {
+					// dogonił: kolega ucieka dalej, a po trzecim razie bawią się razem
+					tagRounds++;
+					tagCd = 0.9f;
+					spawnHeart();
+					play(data.petType().soundHappy, 1.3f, 0.35f);
+					if (tagRounds >= 3) {
+						partner.joyWith();
+						partner = null;
+						data.happiness = Math.min(100f, data.happiness + 6f);
+						setState(State.HAPPY);
+					} else {
+						partner.flee(x);
+					}
+				}
+				break;
+			}
+			case FLEE: {
+				float dx = fleeTx - x;
+				if (Math.abs(dx) < 4f) {
+					setState(State.IDLE);
+				} else {
+					dir = dx > 0f ? 1 : -1;
+					x += dir * Math.min(105f * (data.size / 56f) * dt, Math.abs(dx));
+					moving = true;
+					running = true;
+				}
+				break;
+			}
 			case HELD:
 				break;
 			case FALL:
@@ -960,6 +1621,8 @@ public final class PetController {
 			play(data.petType().soundHungry, 1.0f, 0.5f);
 		}
 
+		reactToWorld();
+
 		x = Math.max(half, Math.min(w - half, x));
 		if (state != State.HELD && state != State.FALL) {
 			y = ground;
@@ -968,7 +1631,7 @@ public final class PetController {
 		// stanie na posłaniu: zwierzak wchodzi na poduszkę
 		float liftTarget = 0f;
 		if (data.bedEnabled && state != State.HELD && state != State.FALL
-			&& Math.abs(x - bedCenter()) < 11f * bedCell()) {
+			&& Math.abs(x - bedCenter()) < 14f * bedCell()) {
 			liftTarget = bedLift();
 			if (state == State.SLEEP) {
 				// śpiący zwierzak zapada się głębiej w poduszkę
@@ -1036,7 +1699,7 @@ public final class PetController {
 			Particle p = particles.get(i);
 			p.life -= dt;
 			if (p.color != 0) {
-				p.vy += 240f * dt;
+				p.vy += p.grav * dt;
 			}
 			p.x += p.vx * dt;
 			p.y += p.vy * dt;
@@ -1052,7 +1715,8 @@ public final class PetController {
 			return;
 		}
 		boolean sleeping = state == State.SLEEP;
-		boolean sitting = state == State.SIT || state == State.PETTED || sleeping;
+		boolean sitting = state == State.SIT || state == State.PETTED || sleeping || state == State.SHELTER
+			|| state == State.WHIMPER || state == State.BATH;
 		PetPoses.apply(e, sitting, sleeping);
 		PetPoses.setUpsideDown(e, state == State.BELLY);
 
@@ -1061,6 +1725,7 @@ public final class PetController {
 		e.xo = pseudoX;
 		pseudoX += step;
 		e.setPos(pseudoX, 0.0, 0.0);
+		e.setOnGround(true);
 		e.calculateEntityAnimation(false);
 		e.tickCount++;
 	}
@@ -1211,7 +1876,7 @@ public final class PetController {
 	}
 
 	/** Tył posłania (i płotek kojca): rysowany PRZED zwierzakiem. */
-	private void drawBed(GuiGraphics g, int h) {
+	void drawBed(GuiGraphics g, int h) {
 		int cell = bedCell();
 		int gy = Math.round(h - data.groundOffset);
 		int x0 = Math.round(bedCenter()) - BED_W * cell / 2;
@@ -1241,7 +1906,7 @@ public final class PetController {
 	}
 
 	/** Przedni panel z kokardką: rysowany PO zwierzaku, więc zwierzak siedzi "w środku". */
-	private void drawBedFront(GuiGraphics g, int h) {
+	void drawBedFront(GuiGraphics g, int h) {
 		int cell = bedCell();
 		int gy = Math.round(h - data.groundOffset);
 		int x0 = Math.round(bedCenter()) - BED_W * cell / 2;
@@ -1272,7 +1937,7 @@ public final class PetController {
 	/** Zabawka zależna od gatunku: kość (pies), kłębek (kot), piłka (lis). */
 	private void drawToy(GuiGraphics g) {
 		PetType t = data.petType();
-		if (t == PetType.CAT) {
+		if (t.isFeline()) {
 			drawYarn(g, Math.round(bx), Math.round(by));
 		} else {
 			g.renderItem(t == PetType.WOLF ? boneStack : ballStack, Math.round(bx - 8f), Math.round(by - 8f));
@@ -1288,14 +1953,179 @@ public final class PetController {
 		g.fill(ix, iy, ix + 1, iy + 1, 0xFFFFC0C0);
 	}
 
-	public void renderHud(GuiGraphics g, boolean screenOpen, boolean backLayer) {
-		Minecraft mc = Minecraft.getInstance();
-		if (mc.level == null || mc.player == null) {
+	public float centerX() {
+		return x;
+	}
+
+	public float topY() {
+		return hy0;
+	}
+
+	// ---- ubranka: obroża, szalik, kokardka, czapka (pixel-art na głowie) ----
+
+	private static int dye(int i) {
+		return DYE[Math.floorMod(i, DYE.length)];
+	}
+
+	/** Prostokąt z ciemnym obrysem (styl pixel-art). */
+	private static void box(GuiGraphics g, int x0, int y0, int x1, int y1, int col) {
+		g.fill(x0 - 1, y0 - 1, x1 + 1, y1 + 1, shade(col, 0.35f));
+		g.fill(x0, y0, x1, y1, col);
+	}
+
+	private void drawOutfit(GuiGraphics g, float feet, float bbH, float shake) {
+		PetData d = data;
+		if (d.collar < 0 && d.hat <= 0 && d.scarf < 0 && d.bow < 0 && d.glasses <= 0 && d.phones < 0) {
 			return;
 		}
-		if (!data.visible && !screenOpen) {
+		if (state == State.BELLY) {
 			return;
 		}
+		PetType t = d.petType();
+		float px = d.size * t.sizeMul;
+		float headFrac;
+		float headW;
+		if (t == PetType.WOLF) {
+			headFrac = 0.70f;
+			headW = 0.40f;
+		} else if (t == PetType.CAT || t == PetType.OCELOT) {
+			headFrac = 0.62f;
+			headW = 0.34f;
+		} else if (t == PetType.PARROT) {
+			headFrac = 0.78f;
+			headW = 0.30f;
+		} else if (t == PetType.CHICKEN) {
+			headFrac = 0.74f;
+			headW = 0.26f;
+		} else if (t == PetType.RABBIT) {
+			headFrac = 0.72f;
+			headW = 0.34f;
+		} else if (t == PetType.PIG) {
+			headFrac = 0.70f;
+			headW = 0.45f;
+		} else if (t == PetType.AXOLOTL) {
+			headFrac = 0.60f;
+			headW = 0.45f;
+		} else {
+			headFrac = 0.54f;
+			headW = 0.42f;
+		}
+		if (state == State.SLEEP) {
+			headFrac -= 0.22f;
+		} else if (state == State.EAT || state == State.WHIMPER) {
+			headFrac -= 0.12f;
+		} else if (state == State.SIT || state == State.PETTED || state == State.SHELTER) {
+			headFrac -= 0.04f;
+		}
+		float hw = headW * px;
+		int cx = Math.round(x + dir * 0.10f * px + d.accDx * 2f + shake);
+		int cy = Math.round(feet - bbH * px * headFrac + d.accDy * 2f);
+		int u = Math.max(1, Math.round(px / 28f));
+		int half = Math.round(hw / 2f);
+		int neckY = cy + Math.round(hw * 0.42f);
+
+		// obroża
+		if (d.collar >= 0) {
+			int c = dye(d.collar);
+			box(g, cx - half - u, neckY, cx + half + u, neckY + 2 * u, c);
+			box(g, cx - u, neckY + 2 * u, cx + u, neckY + 4 * u, 0xFFE8C040);
+		}
+		// szalik z ogonem
+		if (d.scarf >= 0) {
+			int sc = dye(d.scarf);
+			int sy = neckY + (d.collar >= 0 ? 2 * u : 0);
+			int sx0 = cx - half - 2 * u;
+			int sx1 = cx + half + 2 * u;
+			box(g, sx0, sy, sx1, sy + 3 * u, sc);
+			for (int i = sx0; i < sx1; i += 4 * u) {
+				g.fill(i, sy, Math.min(i + 2 * u, sx1), sy + 3 * u, mix(sc, 0.28f));
+			}
+			int tx = dir > 0 ? sx1 - 3 * u : sx0 + u;
+			box(g, tx, sy + 3 * u, tx + 2 * u, sy + 8 * u, sc);
+			g.fill(tx, sy + 6 * u, tx + 2 * u, sy + 7 * u, mix(sc, 0.28f));
+			g.fill(tx, sy + 7 * u, tx + 2 * u, sy + 8 * u, mix(sc, 0.5f));
+		}
+		// kokardka przy uchu
+		if (d.bow >= 0) {
+			int bc = dye(d.bow);
+			int bxc = cx - Math.round(half * 0.65f);
+			int byc = cy - Math.round(hw * 0.38f);
+			box(g, bxc - 4 * u, byc - 2 * u, bxc - u, byc + u, bc);
+			box(g, bxc + u, byc - 2 * u, bxc + 4 * u, byc + u, bc);
+			box(g, bxc - u, byc - u, bxc + u, byc + u, shade(bc, 0.7f));
+		}
+		// słuchawki
+		int hb = cy - Math.round(hw * 0.46f);
+		if (d.phones >= 0) {
+			int pc = dye(d.phones);
+			int gray = 0xFF55585C;
+			box(g, cx - half, hb - 2 * u, cx + half, hb, gray);
+			g.fill(cx - half, hb, cx - half + u, cy, shade(gray, 0.8f));
+			g.fill(cx + half - u, hb, cx + half, cy, shade(gray, 0.8f));
+			box(g, cx - half - 2 * u, cy - u, cx - half + u, cy + 3 * u, pc);
+			box(g, cx + half - u, cy - u, cx + half + 2 * u, cy + 3 * u, pc);
+		}
+		// okulary
+		if (d.glasses > 0) {
+			int ey = cy + Math.round(hw * 0.02f);
+			int off = Math.round(half * 0.48f);
+			if (d.glasses == 1) {
+				int frame = 0xFF1D1D21;
+				for (int k = -1; k <= 1; k += 2) {
+					int ex = cx + k * off;
+					box(g, ex - 2 * u, ey - u, ex + 2 * u, ey + 2 * u, frame);
+					g.fill(ex - u, ey, ex + u, ey + u, 0xFFBFE6FF);
+				}
+				g.fill(cx - off + 2 * u, ey, cx + off - 2 * u, ey + u, frame);
+			} else if (d.glasses == 2) {
+				int black = 0xFF1D1D21;
+				box(g, cx - Math.round(half * 0.85f), ey - u, cx + Math.round(half * 0.85f), ey + 2 * u, black);
+				g.fill(cx - off, ey - u, cx - off + u, ey, 0xFF8C8C96);
+				g.fill(cx + off, ey - u, cx + off + u, ey, 0xFF8C8C96);
+			} else {
+				for (int k = -1; k <= 1; k += 2) {
+					int ex = cx + k * off;
+					box(g, ex - 2 * u, ey - u, ex + 2 * u, ey + 2 * u, 0xFFF38BAA);
+					g.fill(ex - u, ey - u, ex, ey, 0xFFF9FFFE);
+				}
+				g.fill(cx - off + 2 * u, ey, cx + off - 2 * u, ey + u, 0xFF1D1D21);
+			}
+		}
+		// czapka
+		if (d.hat == 1) {
+			int rows = 7;
+			for (int r = 0; r < rows; r++) {
+				int hwRow = Math.max(u, Math.round((rows - r) * u * 0.9f));
+				int col = (r / 2) % 2 == 0 ? 0xFFF38BAA : 0xFFFED83D;
+				g.fill(cx - hwRow - 1, hb - (r + 1) * u, cx + hwRow + 1, hb - r * u, shade(col, 0.4f));
+				g.fill(cx - hwRow, hb - (r + 1) * u, cx + hwRow, hb - r * u, col);
+			}
+			box(g, cx - u, hb - rows * u - 2 * u, cx + u, hb - rows * u, 0xFFF9FFFE);
+		} else if (d.hat == 2) {
+			int black = 0xFF1D1D21;
+			box(g, cx - half - u, hb - u, cx + half + u, hb, black);
+			box(g, cx - Math.round(half * 0.7f), hb - 7 * u, cx + Math.round(half * 0.7f), hb - u, black);
+			g.fill(cx - Math.round(half * 0.7f), hb - 3 * u, cx + Math.round(half * 0.7f), hb - u, 0xFFB02E26);
+		} else if (d.hat == 3) {
+			int red = 0xFFB02E26;
+			int tipX = cx + Math.round(dir * half * 0.6f);
+			box(g, cx - half + u, hb - 5 * u, cx + half - u, hb - 2 * u, red);
+			box(g, tipX - 2 * u, hb - 7 * u, tipX + 2 * u, hb - 5 * u, red);
+			box(g, tipX - u, hb - 9 * u, tipX + u, hb - 7 * u, 0xFFF9FFFE);
+			box(g, cx - half - u, hb - 2 * u, cx + half + u, hb, 0xFFF9FFFE);
+		} else if (d.hat == 4) {
+			int gold = 0xFFFED83D;
+			box(g, cx - half, hb - 3 * u, cx + half, hb, gold);
+			for (int k = -1; k <= 1; k++) {
+				int pxk = cx + k * (half - u);
+				box(g, pxk - u, hb - 5 * u, pxk + u, hb - 3 * u, gold);
+			}
+			g.fill(cx - 1, hb - 2 * u, cx + 1, hb - u, 0xFFB02E26);
+		}
+	}
+
+	/** Pierwsza faza rysowania: sam zwierzak (model z gry) i jego ubranka. */
+	void renderBody(GuiGraphics g, boolean screenOpen, boolean backLayer) {
 		int w = g.guiWidth();
 		int h = g.guiHeight();
 		frame(w, h);
@@ -1310,7 +2140,7 @@ public final class PetController {
 			return;
 		}
 
-		float px = data.size;
+		float px = data.size * data.petType().sizeMul;
 		float bbH = e.getBbHeight();
 		float hop = 0f;
 		if (state == State.HAPPY) {
@@ -1324,15 +2154,29 @@ public final class PetController {
 		if (state == State.BELLY) {
 			hop = -(float) Math.abs(Math.sin(stateTime * 7f)) * 0.05f * px;
 		}
+		if (state == State.BATH) {
+			hop = -Math.abs((float) Math.sin(stateTime * 5f)) * 0.03f * px;
+		}
+		if (state == State.TRICK) {
+			hop = trickKind == 1 ? -Math.abs((float) Math.sin(stateTime * 5f)) * 0.5f * px
+				: -Math.abs((float) Math.sin(stateTime * 10f)) * 0.1f * px;
+		}
 		if (state == State.CHASE && pounceT > 0f) {
 			// skok na kropkę lasera
 			hop = -(float) Math.sin(Math.PI * (1f - pounceT / 0.45f)) * 0.35f * px;
 		}
 		float feet = y - liftCur + hop;
 		float cy = feet - bbH * px / 2f;
+		lastFeet = feet;
+		lastBbH = bbH;
 
-		if (data.bedEnabled && !backLayer) {
-			drawBed(g, h);
+		// drżenie ze strachu
+		float shake = 0f;
+		if (state == State.SHAKE) {
+			shake = (float) Math.sin(System.nanoTime() / 1.5e7) * 4f;
+		}
+		if (scared && state != State.HIDING) {
+			shake = (float) Math.sin(System.nanoTime() / 2.0e7) * 1.4f;
 		}
 
 		// patrzy w kierunku marszu (nie śledzi już kursora myszki)
@@ -1350,10 +2194,21 @@ public final class PetController {
 			// głowa schylona do jedzenia i kiwa się przy gryzieniu
 			my = cy + 70f + (float) Math.sin(stateTime * 16f) * 25f + biteKick() * 30f;
 		}
+		if (state == State.BOWL) {
+			my = cy + 70f + (float) Math.sin(stateTime * 12f) * 18f;
+		}
+		if (state == State.YAWN) {
+			// ziewa: głowa do góry
+			my = cy - 90f;
+		}
+		if (state == State.WHIMPER) {
+			// smutny: głowa opuszczona
+			my = cy + 90f;
+		}
 
 		float halfH = (bbH / 2f + 0.7f) * px;
-		int x0 = Math.round(x - 1.4f * px);
-		int x1 = Math.round(x + 1.4f * px);
+		int x0 = Math.round(x + shake - 1.4f * px);
+		int x1 = Math.round(x + shake + 1.4f * px);
 		int y0 = Math.round(cy - halfH);
 		int y1 = Math.round(cy + halfH);
 		// ukryty zwierzak jest rysowany w warstwie ZA paskami, widoczny normalnie w warstwie przedniej
@@ -1365,13 +2220,19 @@ public final class PetController {
 		hx1 = x + 0.6f * px;
 		hy0 = feet - bbH * px;
 		hy1 = feet;
-		if (backLayer) {
+		if (backLayer || hidden) {
 			return;
 		}
+		drawOutfit(g, feet, bbH, shake);
+	}
 
-		if (data.bedEnabled) {
-			drawBedFront(g, h);
-		}
+	/** Druga faza (po przednim panelu posłania): nazwa, dymek, jedzenie, zabawki i cząsteczki. */
+	void renderOverlay(GuiGraphics g, boolean screenOpen) {
+		Minecraft mc = Minecraft.getInstance();
+		boolean hidden = state == State.HIDING;
+		float px = data.size * data.petType().sizeMul;
+		float feet = lastFeet;
+		float bbH = lastBbH;
 
 		Font font = mc.font;
 		float labelY = hy0 - 11f;
@@ -1410,6 +2271,10 @@ public final class PetController {
 			g.renderItem(eatingItem, Math.round(ix), Math.round(iy));
 		}
 
+		if (!hidden) {
+			drawFoamAndDirt(g);
+		}
+
 		// piłka
 		if (ballActive) {
 			drawToy(g);
@@ -1418,7 +2283,7 @@ public final class PetController {
 			drawLaser(g);
 		}
 
-		// cząsteczki: serduszka i Z
+		// cząsteczki: serduszka, łzy i Z
 		for (Particle p : particles) {
 			if (p.color != 0) {
 				int cx = Math.round(p.x);

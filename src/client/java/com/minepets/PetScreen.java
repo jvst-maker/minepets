@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /**
  * Przezroczysty ekran interakcji ze zwierzakiem. Gra widoczna jest w tle, a zwierzak (rysowany przez HUD)
@@ -22,7 +23,15 @@ public class PetScreen extends Screen {
 	private static final int[] SIZES = {32, 40, 48, 56, 64, 80, 96, 120};
 	private static final int[] OFFSETS = {0, 22, 56};
 
-	private final PetController pet = PetController.get();
+	private final PetManager mgr = PetManager.get();
+	private PetController pet = mgr.selected();
+	private PetController pettingPet;
+	private int settingsPage;
+	private boolean spongeHeld;
+	private boolean lmbDown;
+	private long lastMoveNanos;
+	private long lastRenderNanos;
+	private final ItemStack spongeStack = new ItemStack(Items.SPONGE);
 
 	private boolean feedOpen;
 	private boolean settingsOpen;
@@ -45,10 +54,16 @@ public class PetScreen extends Screen {
 
 	private static final int PANEL_Y = 4;
 	private static final int PANEL_W = 340;
-	private static final int PANEL_H = 86;
+	private static final int PANEL_H = 110;
+
+	@Override
+	public boolean isPauseScreen() {
+		return false;
+	}
 
 	@Override
 	protected void init() {
+		pet = mgr.selected();
 		int px = panelX();
 		int bw = 80;
 		int gap = 4;
@@ -94,6 +109,32 @@ public class PetScreen extends Screen {
 		addRenderableWidget(Button.builder(Component.translatable("minepets.button.close"), b -> onClose())
 			.bounds(x0 + 3 * (bw + gap), row2, bw, 20).build());
 
+		// rząd 3: kąpiel, gąbka i miski
+		int row3 = PANEL_Y + 84;
+		addRenderableWidget(Button.builder(modeLabel("bath", pet.isBathMode()), b -> {
+			pet.setBathMode(!pet.isBathMode());
+			rebuildWidgets();
+		}).bounds(x0, row3, bw, 20).build());
+
+		addRenderableWidget(Button.builder(modeLabel("sponge", spongeHeld), b -> {
+			spongeHeld = !spongeHeld;
+			held = null;
+			if (spongeHeld && !pet.isBathMode()) {
+				pet.setBathMode(true);
+			}
+			rebuildWidgets();
+		}).bounds(x0 + (bw + gap), row3, bw, 20).build());
+
+		addRenderableWidget(Button.builder(Component.translatable("minepets.button.bowlfood", mgr.bowlPercent(0)), b -> {
+			mgr.refill(0);
+			rebuildWidgets();
+		}).bounds(x0 + 2 * (bw + gap), row3, bw, 20).build());
+
+		addRenderableWidget(Button.builder(Component.translatable("minepets.button.bowlwater", mgr.bowlPercent(1)), b -> {
+			mgr.refill(1);
+			rebuildWidgets();
+		}).bounds(x0 + 3 * (bw + gap), row3, bw, 20).build());
+
 		if (settingsOpen) {
 			buildSettings(px);
 		}
@@ -118,26 +159,37 @@ public class PetScreen extends Screen {
 	}
 
 	private void buildSettings(int px) {
-		PetData d = pet.data;
 		int y = PANEL_Y + PANEL_H + 4;
 		int colW = 134;
 		int lx = px + 2;
 		int rx = px + 2 + colW + 6;
-
-		EditBox nameBox = new EditBox(this.font, lx, y, colW, 20, Component.translatable("minepets.setting.name"));
-		nameBox.setMaxLength(16);
-		nameBox.setValue(d.name);
-		nameBox.setResponder(s -> d.name = s.isBlank() ? d.petType().defaultName : s);
-		addRenderableWidget(nameBox);
-
-		addRenderableWidget(Button.builder(typeLabel(), b -> {
-			PetType prev = d.petType();
-			d.type = prev.next().id;
-			pet.typeChanged(prev);
-			rebuildWidgets();
-		}).bounds(rx, y, colW, 20).build());
+		String[] tabs = {"general", "outfit", "pets", "bond"};
+		int tw = (2 * colW + 6 - 12) / 4;
+		for (int i = 0; i < 4; i++) {
+			final int page = i;
+			Component label = Component.translatable("minepets.tab." + tabs[i]);
+			if (i == settingsPage) {
+				label = Component.literal("> ").append(label);
+			}
+			addRenderableWidget(Button.builder(label, b -> {
+				settingsPage = page;
+				rebuildWidgets();
+			}).bounds(lx + i * (tw + 4), y, tw, 20).build());
+		}
 		y += 24;
+		if (settingsPage == 0) {
+			buildGeneral(lx, rx, y, colW);
+		} else if (settingsPage == 1) {
+			buildOutfit(lx, rx, y, colW);
+		} else if (settingsPage == 3) {
+			buildBond(lx, rx, y, colW);
+		} else {
+			buildPets(lx, rx, y, colW);
+		}
+	}
 
+	private void buildGeneral(int lx, int rx, int y, int colW) {
+		PetData d = mgr.main();
 		addRenderableWidget(Button.builder(sizeLabel(), b -> {
 			int idx = 0;
 			for (int i = 0; i < SIZES.length; i++) {
@@ -192,6 +244,126 @@ public class PetScreen extends Screen {
 			d.bedStyle = d.bedStyle == 0 ? 1 : 0;
 			b.setMessage(bedStyleLabel());
 		}).bounds(rx, y, colW, 20).build());
+		y += 24;
+
+		addRenderableWidget(Button.builder(toggleLabel("minepets.setting.reactions", d.reactions), b -> {
+			d.reactions = !d.reactions;
+			b.setMessage(toggleLabel("minepets.setting.reactions", d.reactions));
+		}).bounds(lx, y, colW, 20).build());
+
+		addRenderableWidget(Button.builder(toggleLabel("minepets.setting.rainshelter", d.rainShelter), b -> {
+			d.rainShelter = !d.rainShelter;
+			b.setMessage(toggleLabel("minepets.setting.rainshelter", d.rainShelter));
+		}).bounds(rx, y, colW, 20).build());
+	}
+
+	private void buildBond(int lx, int rx, int y, int colW) {
+		PetData g = mgr.main();
+		PetData d = pet.data;
+		addRenderableWidget(Button.builder(toggleLabel("minepets.setting.bond", g.bondEnabled), b -> {
+			g.bondEnabled = !g.bondEnabled;
+			rebuildWidgets();
+		}).bounds(lx, y, colW, 20).build());
+
+		Button nameBtn = Button.builder(Component.translatable("minepets.bond.rename", Bond.names(d).size() - 1), b -> {
+			d.name = Bond.nextName(d);
+			rebuildWidgets();
+		}).bounds(rx, y, colW, 20).build();
+		addRenderableWidget(nameBtn);
+		y += 24;
+
+		boolean jumpOk = Bond.ok(d, Bond.JUMP_REQ);
+		Button jump = Button.builder(jumpOk ? Component.translatable("minepets.trick.jump")
+			: Component.translatable("minepets.bond.locked", Bond.JUMP_REQ), b -> pet.doTrick(1))
+			.bounds(lx, y, colW, 20).build();
+		jump.active = jumpOk;
+		addRenderableWidget(jump);
+
+		boolean danceOk = Bond.ok(d, Bond.DANCE_REQ);
+		Button dance = Button.builder(danceOk ? Component.translatable("minepets.trick.dance")
+			: Component.translatable("minepets.bond.locked", Bond.DANCE_REQ), b -> pet.doTrick(2))
+			.bounds(rx, y, colW, 20).build();
+		dance.active = danceOk;
+		addRenderableWidget(dance);
+	}
+
+	/** Pasek poziomu więzi pod przyciskami karty "Więź". */
+	private void drawBondInfo(GuiGraphics g) {
+		PetData d = pet.data;
+		int px = panelX();
+		int y = PANEL_Y + PANEL_H + 4 + 24 + 48 + 4;
+		if (!Bond.enabled()) {
+			g.drawString(this.font, Component.translatable("minepets.bond.off").getString(), px + 6, y, 0xFFAAAAAA);
+			return;
+		}
+		int lvl = Bond.levelOf(d);
+		g.drawString(this.font, Component.translatable("minepets.bond.level", lvl, Bond.MAX).getString(), px + 6, y, 0xFFFFFFFF);
+		float lo = Bond.xpFor(lvl);
+		float hi = Bond.xpFor(Math.min(Bond.MAX, lvl + 1));
+		float frac = lvl >= Bond.MAX ? 1f : (d.bondXp - lo) / Math.max(1f, hi - lo);
+		int bw = 200;
+		g.fill(px + 6, y + 12, px + 6 + bw, y + 18, 0xFF202020);
+		g.fill(px + 7, y + 13, px + 7 + Math.round((bw - 2) * Math.max(0f, Math.min(1f, frac))), y + 17, 0xFFE0508A);
+		for (int l = lvl + 1; l <= Bond.MAX; l++) {
+			String key = "minepets.unlock." + l;
+			String text = Component.translatable(key).getString();
+			if (!text.equals(key)) {
+				g.drawString(this.font, Component.translatable("minepets.bond.next", l, text).getString(), px + 6, y + 22, 0xFFE0E0A0);
+				break;
+			}
+		}
+	}
+
+	private Component dyeName(int idx) {
+		return idx < 0 ? Component.translatable("minepets.outfit.none")
+			: Component.translatable("minepets.dye." + PetController.DYE_KEYS[Math.floorMod(idx, PetController.DYE.length)]);
+	}
+
+	private int nextDye(int idx) {
+		return idx + 1 >= PetController.DYE.length ? -1 : idx + 1;
+	}
+
+	private Component hatName(int hat) {
+		return Component.translatable(hat <= 0 ? "minepets.outfit.none" : "minepets.hat." + hat);
+	}
+
+	private void buildOutfit(int lx, int rx, int y, int colW) {
+		addRenderableWidget(Button.builder(Component.translatable("minepets.outfit.open", pet.data.name), b -> {
+			if (this.minecraft != null) {
+				this.minecraft.setScreen(new OutfitScreen());
+			}
+		}).bounds(lx, y, 2 * colW + 6, 20).build());
+	}
+
+	private void buildPets(int lx, int rx, int y, int colW) {
+		PetData d = pet.data;
+		EditBox nameBox = new EditBox(this.font, lx, y, colW, 20, Component.translatable("minepets.setting.name"));
+		nameBox.setMaxLength(16);
+		nameBox.setValue(d.name);
+		nameBox.setResponder(s -> d.name = s.isBlank() ? d.petType().defaultName : s);
+		addRenderableWidget(nameBox);
+
+		addRenderableWidget(Button.builder(typeLabel(), b -> {
+			PetType prev = d.petType();
+			d.type = prev.next().id;
+			pet.typeChanged(prev);
+			rebuildWidgets();
+		}).bounds(rx, y, colW, 20).build());
+		y += 24;
+
+		addRenderableWidget(Button.builder(Component.translatable("minepets.setting.count", mgr.count()), b -> {
+			int n = mgr.count() % PetManager.MAX + 1;
+			mgr.setCount(n);
+			pet = mgr.selected();
+			rebuildWidgets();
+		}).bounds(lx, y, colW, 20).build());
+
+		addRenderableWidget(Button.builder(Component.translatable("minepets.setting.selected",
+			mgr.selectedIndex() + 1, mgr.count()), b -> {
+			mgr.selectIndex(mgr.selectedIndex() + 1);
+			pet = mgr.selected();
+			rebuildWidgets();
+		}).bounds(rx, y, colW, 20).build());
 	}
 
 	private Component typeLabel() {
@@ -199,11 +371,11 @@ public class PetScreen extends Screen {
 	}
 
 	private Component sizeLabel() {
-		return Component.translatable("minepets.setting.size", pet.data.size);
+		return Component.translatable("minepets.setting.size", mgr.main().size);
 	}
 
 	private Component positionLabel() {
-		int off = pet.data.groundOffset;
+		int off = mgr.main().groundOffset;
 		String key = off == 0 ? "minepets.pos.bottom" : off <= 22 ? "minepets.pos.hotbar" : "minepets.pos.status";
 		return Component.translatable("minepets.setting.position", Component.translatable(key));
 	}
@@ -211,13 +383,13 @@ public class PetScreen extends Screen {
 	private static final String[] COLOR_KEYS = {"green", "yellow", "blue", "red", "orange"};
 
 	private Component bedColorLabel() {
-		int c = Math.floorMod(pet.data.bedColor, COLOR_KEYS.length);
+		int c = Math.floorMod(mgr.main().bedColor, COLOR_KEYS.length);
 		return Component.translatable("minepets.setting.bedcolor", Component.translatable("minepets.color." + COLOR_KEYS[c]));
 	}
 
 	private Component bedStyleLabel() {
 		return Component.translatable("minepets.setting.bedstyle",
-			Component.translatable(pet.data.bedStyle == 1 ? "minepets.style.pen" : "minepets.style.bed"));
+			Component.translatable(mgr.main().bedStyle == 1 ? "minepets.style.pen" : "minepets.style.bed"));
 	}
 
 	private Component toggleLabel(String key, boolean on) {
@@ -235,17 +407,35 @@ public class PetScreen extends Screen {
 
 	@Override
 	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-		pet.setLook(mouseX, mouseY);
-		if (pet.isBallHeld()) {
-			pet.ballTarget(mouseX, mouseY);
+		for (PetController p : mgr.pets()) {
+			p.setLook(mouseX, mouseY);
+			if (p.isBallHeld()) {
+				p.ballTarget(mouseX, mouseY);
+			}
 		}
-		pet.frame(g.guiWidth(), g.guiHeight());
-		if (pet.isHeld()) {
-			pet.moveHeld(mouseX, mouseY);
+		mgr.tick(g.guiWidth(), g.guiHeight());
+		for (PetController p : mgr.pets()) {
+			if (p.isHeld()) {
+				p.moveHeld(mouseX, mouseY);
+			}
+		}
+
+		// szorowanie gąbką: liczy się tylko czas, gdy mysz faktycznie się rusza po zwierzaku
+		long now = System.nanoTime();
+		float frameDt = lastRenderNanos == 0L ? 0f : Math.min(0.1f, (now - lastRenderNanos) / 1_000_000_000f);
+		lastRenderNanos = now;
+		if (spongeHeld && lmbDown && now - lastMoveNanos < 250_000_000L) {
+			PetController target = mgr.petAt(mouseX, mouseY);
+			if (target != null && target.isBathing()) {
+				target.scrubTick(frameDt);
+			}
 		}
 
 		drawPanel(g);
 		super.render(g, mouseX, mouseY, partialTick);
+		if (settingsOpen && settingsPage == 3) {
+			drawBondInfo(g);
+		}
 		if (feedOpen) {
 			drawFeedTray(g, mouseX, mouseY);
 		}
@@ -258,6 +448,9 @@ public class PetScreen extends Screen {
 		if (held != null) {
 			g.renderItem(held.stack(), mouseX - 8, mouseY - 8);
 		}
+		if (spongeHeld) {
+			g.renderItem(spongeStack, mouseX - 8, mouseY - 8);
+		}
 	}
 
 	private void drawPanel(GuiGraphics g) {
@@ -267,7 +460,8 @@ public class PetScreen extends Screen {
 		g.fill(px, PANEL_Y + PANEL_H - 1, px + PANEL_W, PANEL_Y + PANEL_H, 0xFF3A3A3A);
 
 		PetData d = pet.data;
-		g.drawString(this.font, d.name + "  (" + d.petType().displayName().getString() + ")", px + 6, PANEL_Y + 5, 0xFFFFFFFF);
+		String lv = Bond.enabled() ? "  Lv " + Bond.levelOf(d) : "";
+		g.drawString(this.font, d.name + "  (" + d.petType().displayName().getString() + ")" + lv, px + 6, PANEL_Y + 5, 0xFFFFFFFF);
 
 		int y = PANEL_Y + 18;
 		int x = px + 6;
@@ -295,6 +489,11 @@ public class PetScreen extends Screen {
 		int bw = 70;
 		g.fill(bx, y + 2, bx + bw, y + 8, 0xFF202020);
 		g.fill(bx + 1, y + 3, bx + 1 + Math.round((bw - 2) * d.energy / 100f), y + 7, 0xFF55AAFF);
+
+		g.drawString(this.font, "C", x + bw + 8, y + 1, 0xFF7FE0C0);
+		int cbx = x + bw + 18;
+		g.fill(cbx, y + 2, cbx + 50, y + 8, 0xFF202020);
+		g.fill(cbx + 1, y + 3, cbx + 1 + Math.round(48 * d.clean / 100f), y + 7, 0xFF55DDAA);
 
 		g.drawString(this.font, stateText(), px + 6, PANEL_Y + 29, 0xFFAAAAAA);
 	}
@@ -347,6 +546,37 @@ public class PetScreen extends Screen {
 		double my = event.y();
 		int btn = event.button();
 
+		if (spongeHeld) {
+			if (btn == 0) {
+				lmbDown = true;
+				lastMoveNanos = System.nanoTime();
+				PetController target = mgr.petAt(mx, my);
+				if (target != null) {
+					if (target != pet) {
+						mgr.select(target);
+						pet = target;
+						rebuildWidgets();
+					}
+					if (!target.isBathMode()) {
+						target.setBathMode(true);
+					}
+				}
+			} else if (btn == 1) {
+				spongeHeld = false;
+				rebuildWidgets();
+			}
+			return true;
+		}
+
+		if (btn == 0) {
+			int bowl = mgr.bowlHit(mx, my);
+			if (bowl >= 0) {
+				mgr.refill(bowl);
+				rebuildWidgets();
+				return true;
+			}
+		}
+
 		if (feedOpen && held == null && btn == 0) {
 			var foods = pet.data.petType().foods;
 			int tx = trayX();
@@ -360,8 +590,14 @@ public class PetScreen extends Screen {
 		}
 
 		if (held != null) {
-			if (btn == 0 && pet.hit(mx, my)) {
-				if (pet.feed(held)) {
+			PetController target = mgr.petAt(mx, my);
+			if (btn == 0 && target != null) {
+				if (target != pet) {
+					mgr.select(target);
+					pet = target;
+					rebuildWidgets();
+				}
+				if (target.feed(held)) {
 					held = null;
 				}
 			} else if (btn == 1) {
@@ -370,18 +606,29 @@ public class PetScreen extends Screen {
 			return true;
 		}
 
-		if (btn == 0 && pet.ballHit(mx, my)) {
-			pet.ballGrab(mx, my);
-			return true;
+		if (btn == 0) {
+			for (PetController p : mgr.pets()) {
+				if (p.ballHit(mx, my)) {
+					p.ballGrab(mx, my);
+					return true;
+				}
+			}
 		}
 
-		if (pet.hit(mx, my)) {
+		PetController hitPet = mgr.petAt(mx, my);
+		if (hitPet != null) {
+			if (hitPet != pet) {
+				mgr.select(hitPet);
+				pet = hitPet;
+				rebuildWidgets();
+			}
 			if (btn == 0) {
-				pet.poke();
+				hitPet.poke();
 				petting = true;
+				pettingPet = hitPet;
 				strokeDist = 0f;
 			} else if (btn == 1) {
-				pet.pickUp(mx, my);
+				hitPet.pickUp(mx, my);
 			}
 			return true;
 		}
@@ -399,18 +646,22 @@ public class PetScreen extends Screen {
 		if (super.mouseDragged(event, dx, dy)) {
 			return true;
 		}
-		if (pet.isHeld() || pet.isBallHeld()) {
+		if (spongeHeld && lmbDown) {
+			lastMoveNanos = System.nanoTime();
+			return true;
+		}
+		if (mgr.anyHeld() || mgr.anyBallHeld()) {
 			return true;
 		}
 		if (draggingBed) {
 			pet.setBedX(event.x());
 			return true;
 		}
-		if (petting && event.button() == 0 && pet.hit(event.x(), event.y())) {
+		if (petting && pettingPet != null && event.button() == 0 && pettingPet.hit(event.x(), event.y())) {
 			strokeDist += (float) (Math.abs(dx) + Math.abs(dy) * 0.5);
-			if (strokeDist > 16f) {
+			if (strokeDist > 9f) {
 				strokeDist = 0f;
-				pet.stroke();
+				pettingPet.stroke();
 			}
 			return true;
 		}
@@ -419,24 +670,32 @@ public class PetScreen extends Screen {
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
-		if (event.button() == 1) {
-			pet.release();
+		for (PetController p : mgr.pets()) {
+			if (event.button() == 1) {
+				p.release();
+			}
+			if (event.button() == 0) {
+				p.ballRelease();
+			}
 		}
 		if (event.button() == 0) {
-			pet.ballRelease();
 			draggingBed = false;
+			lmbDown = false;
 		}
 		petting = false;
+		pettingPet = null;
 		return super.mouseReleased(event);
 	}
 
 	@Override
 	public void removed() {
-		pet.release();
-		pet.screenClosed();
-		pet.setPlayMode(false);
-		pet.clearLook();
-		pet.save();
+		for (PetController p : mgr.pets()) {
+			p.release();
+			p.screenClosed();
+			p.setPlayMode(false);
+			p.clearLook();
+		}
+		mgr.save();
 		super.removed();
 	}
 }

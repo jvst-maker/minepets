@@ -40,6 +40,52 @@ public enum PetType {
 			new PetFood(() -> Items.COOKED_CHICKEN, 30, 5, false),
 			new PetFood(() -> Items.RABBIT, 20, 5, false),
 			new PetFood(() -> Items.APPLE, 10, 5, false)
+		)),
+	PARROT("parrot", "Papuga", () -> EntityType.PARROT,
+		"entity.parrot.ambient", "entity.parrot.ambient", "entity.parrot.hurt", 1.3f,
+		List.of(
+			new PetFood(() -> Items.WHEAT_SEEDS, 20, 10, true),
+			new PetFood(() -> Items.BEETROOT_SEEDS, 20, 10, true),
+			new PetFood(() -> Items.MELON_SEEDS, 20, 10, true),
+			new PetFood(() -> Items.PUMPKIN_SEEDS, 20, 10, true)
+		)),
+	OCELOT("ocelot", "Ocelot", () -> EntityType.OCELOT,
+		"entity.ocelot.ambient", "entity.ocelot.ambient", "entity.ocelot.hurt", 1.0f,
+		List.of(
+			new PetFood(() -> Items.SALMON, 30, 10, true),
+			new PetFood(() -> Items.COD, 25, 10, true),
+			new PetFood(() -> Items.COOKED_CHICKEN, 25, 0, false)
+		)),
+	RABBIT("rabbit", "Puszek", () -> EntityType.RABBIT,
+		"entity.rabbit.ambient", "entity.rabbit.jump", "entity.rabbit.hurt", 1.6f,
+		List.of(
+			new PetFood(() -> Items.CARROT, 25, 10, true),
+			new PetFood(() -> Items.GOLDEN_CARROT, 35, 15, true),
+			new PetFood(() -> Items.DANDELION, 15, 10, true),
+			new PetFood(() -> Items.APPLE, 10, 5, false)
+		)),
+	CHICKEN("chicken", "Kurka", () -> EntityType.CHICKEN,
+		"entity.chicken.ambient", "entity.chicken.egg", "entity.chicken.hurt", 1.3f,
+		List.of(
+			new PetFood(() -> Items.WHEAT_SEEDS, 20, 10, true),
+			new PetFood(() -> Items.BEETROOT_SEEDS, 20, 10, true),
+			new PetFood(() -> Items.MELON_SEEDS, 20, 10, true),
+			new PetFood(() -> Items.PUMPKIN_SEEDS, 20, 10, true)
+		)),
+	PIG("pig", "Świnka", () -> EntityType.PIG,
+		"entity.pig.ambient", "entity.pig.ambient", "entity.pig.hurt", 1.0f,
+		List.of(
+			new PetFood(() -> Items.CARROT, 25, 10, true),
+			new PetFood(() -> Items.POTATO, 20, 5, true),
+			new PetFood(() -> Items.BEETROOT, 20, 5, true),
+			new PetFood(() -> Items.APPLE, 15, 10, true)
+		)),
+	AXOLOTL("axolotl", "Aksolotl", () -> EntityType.AXOLOTL,
+		"entity.axolotl.idle_air", "entity.axolotl.splash", "entity.axolotl.hurt", 1.8f,
+		List.of(
+			new PetFood(() -> Items.TROPICAL_FISH, 30, 15, true),
+			new PetFood(() -> Items.COD, 20, 5, false),
+			new PetFood(() -> Items.SALMON, 20, 5, false)
 		));
 
 	public final String id;
@@ -50,16 +96,29 @@ public enum PetType {
 	public final String soundHappy;
 	public final String soundHungry;
 	public final List<PetFood> foods;
+	/** mnożnik rozmiaru: małe zwierzaki są rysowane większe, żeby były widoczne */
+	public final float sizeMul;
 
 	PetType(String id, String defaultName, Supplier<EntityType<? extends LivingEntity>> entityType,
 			String soundPet, String soundHappy, String soundHungry, List<PetFood> foods) {
+		this(id, defaultName, entityType, soundPet, soundHappy, soundHungry, 1.0f, foods);
+	}
+
+	PetType(String id, String defaultName, Supplier<EntityType<? extends LivingEntity>> entityType,
+			String soundPet, String soundHappy, String soundHungry, float sizeMul, List<PetFood> foods) {
 		this.id = id;
 		this.defaultName = defaultName;
 		this.entityType = entityType;
 		this.soundPet = soundPet;
 		this.soundHappy = soundHappy;
 		this.soundHungry = soundHungry;
+		this.sizeMul = sizeMul;
 		this.foods = foods;
+	}
+
+	/** kotowate (kot, ocelot) trącają kłębek zamiast aportować */
+	public boolean isFeline() {
+		return this == CAT || this == OCELOT;
 	}
 
 	public EntityType<? extends LivingEntity> entityType() {
