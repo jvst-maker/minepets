@@ -134,9 +134,7 @@ public class OutfitScreen extends Screen {
 	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		mgr.tick(g.guiWidth(), g.guiHeight());
 		int px = panelX();
-		g.fill(px, PANEL_Y, px + PANEL_W, PANEL_Y + panelH(), 0xC0000000);
-		g.fill(px, PANEL_Y, px + PANEL_W, PANEL_Y + 1, 0xFF8B8B8B);
-		g.fill(px, PANEL_Y + panelH() - 1, px + PANEL_W, PANEL_Y + panelH(), 0xFF3A3A3A);
+		Ui.frame(g, px, PANEL_Y, px + PANEL_W, PANEL_Y + panelH());
 
 		g.drawString(this.font, Component.translatable("minepets.outfit.title").getString() + ": " + pet.data.name,
 			px + 6, rowY(0), 0xFFFFFFFF);

@@ -352,8 +352,7 @@ public class PetScreen extends Screen {
 		float hi = Bond.xpFor(Math.min(Bond.MAX, lvl + 1));
 		float frac = lvl >= Bond.MAX ? 1f : (d.bondXp - lo) / Math.max(1f, hi - lo);
 		int bw = 200;
-		g.fill(px + 6, y + 12, px + 6 + bw, y + 18, 0xFF202020);
-		g.fill(px + 7, y + 13, px + 7 + Math.round((bw - 2) * Math.max(0f, Math.min(1f, frac))), y + 17, 0xFFE0508A);
+		Ui.bar(g, px + 6, y + 12, bw, 6, frac, 0xFFFF8FC0, 0xFFC03070);
 		for (int l = lvl + 1; l <= Bond.MAX; l++) {
 			String key = "minepets.unlock." + l;
 			String text = Component.translatable(key).getString();
@@ -481,6 +480,9 @@ public class PetScreen extends Screen {
 			}
 		}
 
+		if (settingsOpen) {
+			drawSettingsBg(g);
+		}
 		drawPanel(g);
 		super.render(g, mouseX, mouseY, partialTick);
 		drawIcons(g);
@@ -504,18 +506,96 @@ public class PetScreen extends Screen {
 		}
 	}
 
+	private static Item eggFor(PetType t) {
+		switch (t) {
+			case WOLF:
+				return Items.WOLF_SPAWN_EGG;
+			case CAT:
+				return Items.CAT_SPAWN_EGG;
+			case FOX:
+				return Items.FOX_SPAWN_EGG;
+			case PARROT:
+				return Items.PARROT_SPAWN_EGG;
+			case OCELOT:
+				return Items.OCELOT_SPAWN_EGG;
+			case RABBIT:
+				return Items.RABBIT_SPAWN_EGG;
+			case CHICKEN:
+				return Items.CHICKEN_SPAWN_EGG;
+			case PIG:
+				return Items.PIG_SPAWN_EGG;
+			default:
+				return Items.AXOLOTL_SPAWN_EGG;
+		}
+	}
+
+	/** Kolor akcentu paska stanu zależny od tego, co robi zwierzak. */
+	private int stateColor() {
+		switch (pet.state()) {
+			case SLEEP:
+			case GO_BED:
+			case YAWN:
+				return 0xFF6C8CFF;
+			case HAPPY:
+			case PETTED:
+			case BELLY:
+			case TRICK:
+			case SOCIAL_GO:
+			case FLEE:
+				return 0xFFFF7FB5;
+			case WHIMPER:
+			case HIDE_GO:
+			case HIDING:
+				return 0xFFFF6060;
+			case BATH_GO:
+			case BATH:
+			case SHAKE:
+				return 0xFF55DDF0;
+			case EAT:
+			case BOWL_GO:
+			case BOWL:
+				return 0xFFFFB040;
+			default:
+				return 0xFF7FE060;
+		}
+	}
+
+	private int settingsHeight() {
+		int[] rows = {5, 1, 2, 2};
+		return 32 + rows[Math.max(0, Math.min(3, settingsPage))] * 24 + (settingsPage == 3 ? 52 : 0);
+	}
+
+	private void drawSettingsBg(GuiGraphics g) {
+		int px = panelX();
+		int y0 = PANEL_Y + PANEL_H;
+		Ui.frame(g, px, y0, px + PANEL_W, y0 + settingsHeight());
+	}
+
 	private void drawPanel(GuiGraphics g) {
 		int px = panelX();
-		g.fill(px, PANEL_Y, px + PANEL_W, PANEL_Y + PANEL_H, 0xB0000000);
-		g.fill(px, PANEL_Y, px + PANEL_W, PANEL_Y + 1, 0xFF8B8B8B);
-		g.fill(px, PANEL_Y + PANEL_H - 1, px + PANEL_W, PANEL_Y + PANEL_H, 0xFF3A3A3A);
+		Ui.frame(g, px, PANEL_Y, px + PANEL_W, PANEL_Y + PANEL_H);
 
 		PetData d = pet.data;
-		String lv = Bond.enabled() ? "  Lv " + Bond.levelOf(d) : "";
-		g.drawString(this.font, d.name + "  (" + d.petType().displayName().getString() + ")" + lv, px + 6, PANEL_Y + 5, 0xFFFFFFFF);
+
+		// nagłówek: jajko gatunku, imię, gatunek i poziom więzi
+		g.renderItem(new ItemStack(eggFor(d.petType())), px + 6, PANEL_Y + 4);
+		g.drawString(this.font, d.name, px + 26, PANEL_Y + 5, 0xFFFFE066);
+		int nameW = this.font.width(d.name);
+		g.drawString(this.font, d.petType().displayName().getString(), px + 26 + nameW + 6, PANEL_Y + 5, 0xFF9A9AA8);
+		if (Bond.enabled()) {
+			int lvl = Bond.levelOf(d);
+			float lo = Bond.xpFor(lvl);
+			float hi = Bond.xpFor(Math.min(Bond.MAX, lvl + 1));
+			float frac = lvl >= Bond.MAX ? 1f : (d.bondXp - lo) / Math.max(1f, hi - lo);
+			// "poziom" jak pasek doświadczenia w grze: zielona cyfra i cienki pasek
+			String lv = String.valueOf(lvl);
+			int bx0 = px + PANEL_W - 96;
+			g.drawString(this.font, lv, bx0 - this.font.width(lv) - 5, PANEL_Y + 5, 0xFF80FF20);
+			Ui.bar(g, bx0, PANEL_Y + 7, 88, 5, frac, 0xFFB8FF60, 0xFF4CAF18);
+		}
 
 		int y = PANEL_Y + 18;
-		int x = px + 6;
+		int x = px + 26;
 		// głód: udka
 		for (int i = 0; i < 5; i++) {
 			float v = d.hunger / 20f - i;
@@ -534,21 +614,17 @@ public class PetScreen extends Screen {
 			}
 		}
 		x += 5 * 9 + 10;
-		// energia: pasek
+		// energia i czystość: paski
 		g.drawString(this.font, "Z", x, y + 1, 0xFFB0C8FF);
-		int bx = x + 10;
-		int bw = 70;
-		g.fill(bx, y + 2, bx + bw, y + 8, 0xFF202020);
-		g.fill(bx + 1, y + 3, bx + 1 + Math.round((bw - 2) * d.energy / 100f), y + 7, 0xFF55AAFF);
+		Ui.bar(g, x + 10, y + 1, 60, 8, d.energy / 100f, 0xFF7FC4FF, 0xFF2E7FD8);
+		x += 10 + 60 + 10;
+		g.drawString(this.font, "C", x, y + 1, 0xFF7FE0C0);
+		Ui.bar(g, x + 10, y + 1, 50, 8, d.clean / 100f, 0xFF7FF0CC, 0xFF1FB88A);
 
-		g.drawString(this.font, "C", x + bw + 20, y + 1, 0xFF7FE0C0);
-		int cbx = x + bw + 31;
-		g.fill(cbx, y + 2, cbx + 50, y + 8, 0xFF202020);
-		g.fill(cbx + 1, y + 3, cbx + 1 + Math.round(48 * d.clean / 100f), y + 7, 0xFF55DDAA);
-
-		// osobny, wyraźny pasek ze stanem zwierzaka (np. "Śpi... zzz")
-		g.fill(px + 4, PANEL_Y + 30, px + PANEL_W - 4, PANEL_Y + 43, 0x90000000);
-		g.drawString(this.font, stateText(), px + 8, PANEL_Y + 33, 0xFFFFFFFF);
+		// pasek ze stanem zwierzaka z kolorowym akcentem (np. "Śpi... zzz")
+		g.fill(px + 5, PANEL_Y + 30, px + PANEL_W - 5, PANEL_Y + 43, 0xA0000000);
+		g.fill(px + 5, PANEL_Y + 30, px + 8, PANEL_Y + 43, stateColor());
+		g.drawString(this.font, stateText(), px + 13, PANEL_Y + 33, 0xFFFFFFFF);
 	}
 
 	private String stateText() {
@@ -567,7 +643,7 @@ public class PetScreen extends Screen {
 	private void drawFeedTray(GuiGraphics g, int mouseX, int mouseY) {
 		var foods = pet.data.petType().foods;
 		int tx = trayX();
-		g.fill(tx - 3, TRAY_Y - 3, tx + foods.size() * 22 + 1, TRAY_Y + 23, 0xB0000000);
+		Ui.frame(g, tx - 5, TRAY_Y - 5, tx + foods.size() * 22 + 3, TRAY_Y + 25);
 		for (int i = 0; i < foods.size(); i++) {
 			PetFood f = foods.get(i);
 			int sx = tx + i * 22;

@@ -2265,7 +2265,10 @@ public final class PetController {
 		float bbH = lastBbH;
 
 		Font font = mc.font;
-		float labelY = hy0 - 11f;
+		// gdy zwierzak siedzi (lub leży), nazwa i dymek są wyżej, żeby nie nachodziły na zwierzaka
+		boolean sitLike = state == State.SIT || state == State.PETTED || state == State.SLEEP || state == State.SHELTER
+			|| state == State.WHIMPER || state == State.BATH;
+		float labelY = hy0 - 11f - (sitLike ? Math.max(8f, 0.18f * scaled()) : 0f);
 
 		// nazwa
 		if (!hidden && (data.showName || screenOpen)) {

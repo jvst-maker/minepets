@@ -352,19 +352,38 @@ public final class PetManager {
 		return tubCenter();
 	}
 
-	// paleta basenu (składany basen dla psów ze zdjęcia, w pixel-arcie)
-	private static final int POOL_OUT = 0xFF8EC4F0;
-	private static final int POOL_OUT_DARK = 0xFF5E9AD0;
-	private static final int POOL_OUTLINE = 0xFF2E5E94;
-	private static final int POOL_IN = 0xFF2F5FB0;
-	private static final int POOL_IN_SEAM = 0xFF264E96;
-	private static final int POOL_RIM = 0xFF3C6EC4;
+	// paleta basenu (składany basen dla psów w pixel-arcie)
+	private static final int POOL_OUTLINE = 0xFF1F4A7E;
+	private static final int POOL_OUT_TOP = 0xFFA9D8F8;
+	private static final int POOL_OUT_BOT = 0xFF7DB4E6;
+	private static final int POOL_SEAM = 0xFF5A94CC;
+	private static final int POOL_SEAM_HI = 0xFFC4E4FB;
+	private static final int POOL_IN_TOP = 0xFF2A58AE;
+	private static final int POOL_IN_BOT = 0xFF1E428A;
+	private static final int POOL_IN_SEAM = 0xFF183A7A;
+	private static final int POOL_RIM = 0xFF3A6CC8;
+	private static final int POOL_RIM_HI = 0xFF6A9CF0;
 
-	private int poolFrontH(PetController b) {
-		return Math.max(8, Math.round(b.tubHeight() * 0.55f));
+	private static int hash(int n) {
+		n = (n ^ 61) ^ (n >>> 16);
+		n *= 9;
+		n ^= n >>> 4;
+		n *= 0x27d4eb2d;
+		n ^= n >>> 15;
+		return n;
 	}
 
-	/** Tył basenu: ciemnoniebieskie wewnętrzne ścianki z przetłoczeniami i obrzeże. */
+	private int poolFrontH(PetController b) {
+		return Math.max(10, Math.round(b.tubHeight() * 0.55f));
+	}
+
+	/** Cień pod basenem (kilka półprzezroczystych rzędów, jak owal). */
+	private void drawPoolShadow(GuiGraphics g, int cx, int half, int gy) {
+		g.fill(cx - half - 2, gy, cx + half + 2, gy + 2, 0x44000000);
+		g.fill(cx - half + 2, gy + 2, cx + half - 2, gy + 3, 0x30000000);
+	}
+
+	/** Tył basenu: ciemne wewnętrzne ścianki z pionowymi panelami, gradientem i obrzeżem. */
 	private void drawTubBack(GuiGraphics g, int h) {
 		PetController b = bathingPet();
 		if (b == null) {
@@ -374,20 +393,33 @@ public final class PetManager {
 		int half = Math.round(b.tubHalfWidth());
 		int gy = Math.round(h - main.groundOffset);
 		int top = gy - Math.round(b.tubHeight()) - 4;
-		// wnętrze
-		g.fill(cx - half - 1, top, cx + half + 1, gy, POOL_OUTLINE);
-		g.fill(cx - half, top + 1, cx + half, gy, POOL_IN);
+		drawPoolShadow(g, cx, half, gy);
+
+		// obrys z zaokrąglonymi rogami
+		g.fill(cx - half, top, cx + half, gy, POOL_OUTLINE);
+		g.fill(cx - half - 1, top + 2, cx + half + 1, gy, POOL_OUTLINE);
+		// wnętrze: gradient
+		g.fillGradient(cx - half + 1, top + 1, cx + half - 1, gy, POOL_IN_TOP, POOL_IN_BOT);
+		// panele (przetłoczenia) i delikatne "plamki" materiału
 		int seg = Math.max(8, (2 * half) / 9);
-		for (int x = cx - half + seg; x < cx + half; x += seg) {
+		for (int x = cx - half + seg; x < cx + half - 2; x += seg) {
 			g.fill(x, top + 3, x + 1, gy - poolFrontH(b), POOL_IN_SEAM);
+			g.fill(x + 1, top + 3, x + 2, gy - poolFrontH(b), 0x22FFFFFF);
 		}
-		// górne obrzeże (z zaokrąglonymi rogami)
+		for (int i = 0; i < 26; i++) {
+			int hx = hash(i * 7 + 1);
+			int sx = cx - half + 2 + Math.floorMod(hx, Math.max(1, 2 * half - 4));
+			int sy = top + 4 + Math.floorMod(hx >>> 9, Math.max(1, Math.round(b.tubHeight()) - 6));
+			g.fill(sx, sy, sx + 1, sy + 1, (i & 1) == 0 ? 0x18FFFFFF : 0x22000000);
+		}
+		// górne obrzeże: ciemniejszy pas z jasną krawędzią i zaokrąglonymi końcami
 		g.fill(cx - half + 1, top - 2, cx + half - 1, top + 3, POOL_RIM);
 		g.fill(cx - half + 3, top - 3, cx + half - 3, top - 2, POOL_OUTLINE);
-		g.fill(cx - half + 1, top - 1, cx + half - 1, top, 0xFF5A8FE0);
+		g.fill(cx - half + 2, top - 2, cx + half - 2, top - 1, POOL_RIM_HI);
+		g.fill(cx - half + 1, top + 2, cx + half - 1, top + 3, POOL_IN_SEAM);
 	}
 
-	/** Przód basenu: jasnoniebieska ścianka z pionowymi panelami i czarnym korkiem, woda za nią. */
+	/** Przód basenu: jasna ścianka z panelami, połyskiem, korkiem; za nią animowana woda z pianą. */
 	private void drawTubFront(GuiGraphics g, int h) {
 		PetController b = bathingPet();
 		if (b == null) {
@@ -398,44 +430,77 @@ public final class PetManager {
 		int gy = Math.round(h - main.groundOffset);
 		int hf = poolFrontH(b);
 		int frontTop = gy - hf;
-		int waterTop = frontTop - Math.max(5, hf / 2);
+		int waterTop = frontTop - Math.max(6, hf / 2);
 		long t = System.nanoTime();
+		double ts = t / 1.0e9;
 
-		// woda (półprzezroczysta, zwierzak widać w środku)
-		g.fill(cx - half, waterTop, cx + half, frontTop, 0x783F76E4);
-		for (int x = cx - half; x < cx + half; x += 4) {
-			int wy = waterTop + Math.round((float) Math.sin(t / 3.0e8 + x * 0.35) * 1.2f);
-			g.fill(x, wy, Math.min(x + 4, cx + half), wy + 1, 0xCCBFE0FF);
+		// woda: półprzezroczysta tafla z gradientem
+		g.fillGradient(cx - half + 1, waterTop, cx + half - 1, frontTop, 0x6A5C9CF0, 0x8A2F6AD8);
+		// fale: dwie linie przesuwające się w przeciwne strony
+		for (int x = cx - half + 1; x < cx + half - 1; x += 3) {
+			int w1 = waterTop + Math.round((float) Math.sin(ts * 2.4 + x * 0.30) * 1.4f);
+			g.fill(x, w1, Math.min(x + 3, cx + half - 1), w1 + 1, 0xDDD6EEFF);
+			int w2 = waterTop + 3 + Math.round((float) Math.sin(-ts * 1.7 + x * 0.22) * 1.0f);
+			if (w2 < frontTop - 1) {
+				g.fill(x, w2, Math.min(x + 3, cx + half - 1), w2 + 1, 0x66FFFFFF);
+			}
+		}
+		// migoczące błyski
+		for (int i = 0; i < 6; i++) {
+			int hx = hash(i * 13 + 5);
+			int sx = cx - half + 3 + Math.floorMod(hx, Math.max(1, 2 * half - 6));
+			int sy = waterTop + 2 + Math.floorMod(hx >>> 8, Math.max(1, frontTop - waterTop - 3));
+			if (((int) (ts * 3) + i) % 4 == 0) {
+				g.fill(sx, sy, sx + 2, sy + 1, 0xCCFFFFFF);
+			}
 		}
 		// piana na wodzie
 		float foam = b.foamLevel();
 		if (foam > 0.02f) {
-			int n = Math.round(foam * 16);
+			int n = Math.round(foam * 18);
 			for (int i = 0; i < n; i++) {
-				int fx = cx - half + 3 + (i * 29) % Math.max(1, 2 * half - 8);
-				int fy = waterTop - 2 + Math.round((float) Math.sin(t / 2.5e8 + i) * 1.2f);
-				g.fill(fx, fy, fx + 4, fy + 4, 0xF0FFFFFF);
-				g.fill(fx, fy + 3, fx + 4, fy + 4, 0xFFCFE6FF);
+				int fx = cx - half + 3 + Math.floorMod(hash(i * 29 + 3), Math.max(1, 2 * half - 9));
+				int fy = waterTop - 3 + Math.round((float) Math.sin(ts * 3 + i) * 1.2f);
+				int sz = 3 + (i % 3);
+				g.fill(fx, fy, fx + sz, fy + sz, 0xF2FFFFFF);
+				g.fill(fx, fy + sz - 1, fx + sz, fy + sz, 0xFFBFDDF5);
+				g.fill(fx + 1, fy + 1, fx + 2, fy + 2, 0xFF9CC4EA);
 			}
 		}
 
-		// ścianka przednia
-		g.fill(cx - half - 4, frontTop - 1, cx + half + 4, gy, POOL_OUTLINE);
-		g.fill(cx - half - 3, frontTop, cx + half + 3, gy - 1, POOL_OUT);
-		g.fill(cx - half - 3, gy - 3, cx + half + 3, gy - 1, POOL_OUT_DARK);
-		int seg = Math.max(8, (2 * half + 6) / 8);
-		for (int x = cx - half - 3 + seg; x < cx + half + 3; x += seg) {
-			g.fill(x, frontTop + 2, x + 1, gy - 1, POOL_OUT_DARK);
-			g.fill(x + 1, frontTop + 2, x + 2, gy - 1, 0xFFB4DAF8);
+		// ścianka przednia: obrys, gradient, panele z przetłoczeniem i szczotkowana faktura
+		g.fill(cx - half - 3, frontTop, cx + half + 3, gy, POOL_OUTLINE);
+		g.fill(cx - half - 4, frontTop + 2, cx + half + 4, gy - 1, POOL_OUTLINE);
+		g.fillGradient(cx - half - 3, frontTop + 1, cx + half + 3, gy - 1, POOL_OUT_TOP, POOL_OUT_BOT);
+		int segs = 8;
+		int totalW = 2 * half + 6;
+		int seg = Math.max(8, totalW / segs);
+		for (int x = cx - half - 3 + seg; x < cx + half + 3 - 2; x += seg) {
+			g.fill(x, frontTop + 3, x + 1, gy - 2, POOL_SEAM);
+			g.fill(x + 1, frontTop + 3, x + 2, gy - 2, POOL_SEAM_HI);
 		}
-		// ciemnoniebieskie obrzeże na górze ścianki
-		g.fill(cx - half - 3, frontTop, cx + half + 3, frontTop + 2, POOL_RIM);
-		// czarny korek spustowy
-		int px = cx - seg / 2 - 2;
-		int py = frontTop + Math.max(3, hf / 2 - 1);
-		g.fill(px - 1, py - 1, px + 5, py + 5, 0xFF0B0B0D);
-		g.fill(px, py, px + 4, py + 4, 0xFF1D1D21);
-		g.fill(px, py, px + 2, py + 1, 0xFF5A5A62);
+		for (int i = 0; i < 40; i++) {
+			int hx = hash(i * 11 + 9);
+			int sx = cx - half - 2 + Math.floorMod(hx, Math.max(1, totalW - 2));
+			int sy = frontTop + 3 + Math.floorMod(hx >>> 10, Math.max(1, hf - 5));
+			g.fill(sx, sy, sx + 1, sy + 1, (i & 1) == 0 ? 0x30FFFFFF : 0x20356AA6);
+		}
+		// boczne zaokrąglenie: ciemniejsze końce
+		g.fill(cx - half - 3, frontTop + 2, cx - half - 1, gy - 1, 0x33000000);
+		g.fill(cx + half + 1, frontTop + 2, cx + half + 3, gy - 1, 0x33000000);
+		// dolny cień ścianki
+		g.fill(cx - half - 3, gy - 3, cx + half + 3, gy - 1, 0x40204A80);
+		// obrzeże na górze ścianki: ciemnoniebieski pas z jasną krawędzią
+		g.fill(cx - half - 3, frontTop, cx + half + 3, frontTop + 3, POOL_RIM);
+		g.fill(cx - half - 2, frontTop, cx + half + 2, frontTop + 1, POOL_RIM_HI);
+		g.fill(cx - half - 3, frontTop + 2, cx + half + 3, frontTop + 3, POOL_IN_SEAM);
+		// korek spustowy: czarny z metalowym pierścieniem i połyskiem
+		int px = cx - seg / 2 - 3;
+		int py = frontTop + Math.max(4, hf / 2 - 1);
+		g.fill(px - 2, py - 2, px + 6, py + 6, 0xFF2A2A30);
+		g.fill(px - 1, py - 1, px + 5, py + 5, 0xFF707078);
+		g.fill(px, py, px + 4, py + 4, 0xFF111114);
+		g.fill(px, py, px + 2, py + 1, 0xFF6E6E78);
 	}
 
 	// ------------------------------------------------------------------
