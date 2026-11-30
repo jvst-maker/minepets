@@ -146,8 +146,8 @@
 	"minepets.button.bath.on": "Kąpiel: TAK",
 	"minepets.button.sponge": "Gąbka",
 	"minepets.button.sponge.on": "Gąbka: TAK",
-	"minepets.button.bowlfood": "Miska jedz.: %s%%",
-	"minepets.button.bowlwater": "Miska wody: %s%%",
+	"minepets.button.bowlfood": "Jedzenie: %s%%",
+	"minepets.button.bowlwater": "Woda: %s%%",
 	"minepets.say.dirty": "%s jest brudny! Czas na kąpiel.",
 	"minepets.say.washed": "%s: Czyściutki!",
 	"minepets.say.bathbusy": "Basen jest zajęty!",
@@ -156,5 +156,7 @@
 	"minepets.state.bowl": "Je / pije",
 	"minepets.state.bath_go": "Idzie do basenu",
 	"minepets.state.bath": "Taplanie w basenie",
-	"minepets.state.shake": "Otrzepuje się"
+	"minepets.state.shake": "Otrzepuje się",
+	"minepets.cat.activities": "Zabawy",
+	"minepets.cat.care": "Opieka"
 }

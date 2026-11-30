@@ -4,6 +4,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.feline.Cat;
+import net.minecraft.world.entity.animal.fox.Fox;
 
 /**
  * Ustawianie póz prawdziwych mobów (siedzenie, leżenie).
@@ -15,13 +16,18 @@ final class PetPoses {
 	}
 
 	static void apply(LivingEntity e, boolean sit, boolean sleep) {
-		// wilk i kot to TamableAnimal: pozycja siedząca z oryginalnej animacji
-		if (e instanceof TamableAnimal tamable) {
+		if (e instanceof Cat cat) {
+			// kot we śnie leży wyciągnięty (jak na posłaniu), a nie siedzi
+			cat.setInSittingPose(sit && !sleep);
+			cat.setLying(sleep);
+		} else if (e instanceof TamableAnimal tamable) {
+			// wilk: pozycja siedząca z oryginalnej animacji (wanilia nie ma u wilka pozy leżącej)
 			tamable.setInSittingPose(sit || sleep);
 		}
-		// kot potrafi leżeć zwinięty w kłębek
-		if (e instanceof Cat cat) {
-			cat.setLying(sleep);
+		if (e instanceof Fox fox) {
+			// lis siedzi, a we śnie kładzie się płasko (przykucnięty z opuszczoną głową)
+			fox.setSitting(sit && !sleep);
+			fox.setIsCrouching(sleep);
 		}
 	}
 

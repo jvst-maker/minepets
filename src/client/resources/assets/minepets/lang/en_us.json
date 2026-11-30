@@ -146,8 +146,8 @@
 	"minepets.button.bath.on": "Bath: ON",
 	"minepets.button.sponge": "Sponge",
 	"minepets.button.sponge.on": "Sponge: ON",
-	"minepets.button.bowlfood": "Food bowl: %s%%",
-	"minepets.button.bowlwater": "Water bowl: %s%%",
+	"minepets.button.bowlfood": "Food: %s%%",
+	"minepets.button.bowlwater": "Water: %s%%",
 	"minepets.say.dirty": "%s is dirty! Time for a bath.",
 	"minepets.say.washed": "%s: Squeaky clean!",
 	"minepets.say.bathbusy": "The pool is busy!",
@@ -156,5 +156,7 @@
 	"minepets.state.bowl": "Eating / drinking",
 	"minepets.state.bath_go": "Going to the pool",
 	"minepets.state.bath": "Splashing in the pool",
-	"minepets.state.shake": "Shaking off water"
+	"minepets.state.shake": "Shaking off water",
+	"minepets.cat.activities": "Activities",
+	"minepets.cat.care": "Care"
 }

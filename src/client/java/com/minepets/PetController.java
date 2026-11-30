@@ -15,6 +15,9 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.feline.Cat;
+import net.minecraft.world.entity.animal.fox.Fox;
+
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -119,6 +122,8 @@ public final class PetController {
 	private float idleSince;
 	private float tearTimer;
 	private float bondTick;
+	/** gdy tick() zwierzaka rzuci wyjątkiem, wyłączamy go (poza leżenia nie będzie płynna) */
+	private static boolean tickBroken;
 
 	// miski i kąpiel
 	private int bowlKind;
@@ -1720,6 +1725,17 @@ public final class PetController {
 		PetPoses.apply(e, sitting, sleeping);
 		PetPoses.setUpsideDown(e, state == State.BELLY);
 
+		// kot i lis płynnie wchodzą w pozę leżącą dopiero po tyknięciu (animacja ma własny licznik)
+		boolean ticked = false;
+		if (!tickBroken) {
+			try {
+				e.tick();
+				ticked = true;
+			} catch (Throwable ex) {
+				tickBroken = true;
+			}
+		}
+
 		// ruch "w świecie" steruje animacją chodu oryginalnego modelu
 		float step = moving ? (running ? 0.22f : 0.11f) : 0f;
 		e.xo = pseudoX;
@@ -1727,7 +1743,9 @@ public final class PetController {
 		e.setPos(pseudoX, 0.0, 0.0);
 		e.setOnGround(true);
 		e.calculateEntityAnimation(false);
-		e.tickCount++;
+		if (!ticked) {
+			e.tickCount++;
+		}
 	}
 
 	private LivingEntity ensureEntity() {
@@ -1742,6 +1760,7 @@ public final class PetController {
 				return null;
 			}
 			PetPoses.tame(e);
+			e.setSilent(true);
 			entity = e;
 			entityLevel = mc.level;
 			entityTypeId = type.id;
@@ -2154,6 +2173,10 @@ public final class PetController {
 		if (state == State.BELLY) {
 			hop = -(float) Math.abs(Math.sin(stateTime * 7f)) * 0.05f * px;
 		}
+		if (state == State.SLEEP) {
+			// spokojny oddech
+			hop = -(float) Math.abs(Math.sin(System.nanoTime() / 6.0e8)) * 0.012f * px;
+		}
 		if (state == State.BATH) {
 			hop = -Math.abs((float) Math.sin(stateTime * 5f)) * 0.03f * px;
 		}
@@ -2164,6 +2187,13 @@ public final class PetController {
 		if (state == State.CHASE && pounceT > 0f) {
 			// skok na kropkę lasera
 			hop = -(float) Math.sin(Math.PI * (1f - pounceT / 0.45f)) * 0.35f * px;
+		}
+		// chód małych zwierzaków: podskoki królika, dziobanie kury, kołysanie reszty
+		if (moving && hop == 0f) {
+			PetType pt = data.petType();
+			float amp = pt == PetType.RABBIT ? 0.14f : pt == PetType.PARROT ? 0.05f : pt == PetType.CHICKEN ? 0.03f
+				: pt == PetType.AXOLOTL ? 0.04f : pt == PetType.PIG || pt == PetType.OCELOT ? 0.02f : 0f;
+			hop = -(float) Math.abs(Math.sin(System.nanoTime() / (running ? 8.0e7 : 1.2e8))) * amp * px;
 		}
 		float feet = y - liftCur + hop;
 		float cy = feet - bbH * px / 2f;

@@ -65,7 +65,7 @@ public enum PetType {
 			new PetFood(() -> Items.APPLE, 10, 5, false)
 		)),
 	CHICKEN("chicken", "Kurka", () -> EntityType.CHICKEN,
-		"entity.chicken.ambient", "entity.chicken.egg", "entity.chicken.hurt", 1.3f,
+		"entity.chicken.ambient", "entity.chicken.egg", "entity.chicken.hurt", 0.65f,
 		List.of(
 			new PetFood(() -> Items.WHEAT_SEEDS, 20, 10, true),
 			new PetFood(() -> Items.BEETROOT_SEEDS, 20, 10, true),
@@ -73,7 +73,7 @@ public enum PetType {
 			new PetFood(() -> Items.PUMPKIN_SEEDS, 20, 10, true)
 		)),
 	PIG("pig", "Świnka", () -> EntityType.PIG,
-		"entity.pig.ambient", "entity.pig.ambient", "entity.pig.hurt", 1.0f,
+		"entity.pig.ambient", "entity.pig.ambient", "entity.pig.hurt", 0.85f,
 		List.of(
 			new PetFood(() -> Items.CARROT, 25, 10, true),
 			new PetFood(() -> Items.POTATO, 20, 5, true),
@@ -81,7 +81,7 @@ public enum PetType {
 			new PetFood(() -> Items.APPLE, 15, 10, true)
 		)),
 	AXOLOTL("axolotl", "Aksolotl", () -> EntityType.AXOLOTL,
-		"entity.axolotl.idle_air", "entity.axolotl.splash", "entity.axolotl.hurt", 1.8f,
+		"entity.axolotl.idle_air", "entity.axolotl.splash", "entity.axolotl.hurt", 0.9f,
 		List.of(
 			new PetFood(() -> Items.TROPICAL_FISH, 30, 15, true),
 			new PetFood(() -> Items.COD, 20, 5, false),

@@ -8,6 +8,10 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import java.util.IdentityHashMap;
+import java.util.Map;
+
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -27,7 +31,12 @@ public class PetScreen extends Screen {
 	private PetController pet = mgr.selected();
 	private PetController pettingPet;
 	private int settingsPage;
+	/** wybrana kategoria przycisków: 0 Zabawy, 1 Opieka (pamiętana między otwarciami) */
+	private static int category;
 	private boolean spongeHeld;
+	/** ikony przycisków: etykieta (ta sama instancja co w przycisku) -> przedmiot z gry */
+	private final Map<Component, Item> iconMap = new IdentityHashMap<>();
+	private final Map<Item, ItemStack> iconStacks = new IdentityHashMap<>();
 	private boolean lmbDown;
 	private long lastMoveNanos;
 	private long lastRenderNanos;
@@ -54,86 +63,125 @@ public class PetScreen extends Screen {
 
 	private static final int PANEL_Y = 4;
 	private static final int PANEL_W = 340;
-	private static final int PANEL_H = 110;
+	private static final int PANEL_H = 120;
 
 	@Override
 	public boolean isPauseScreen() {
 		return false;
 	}
 
+	/** Etykieta z miejscem po lewej na ikonę (przedmiot z gry, jak w menu opcji). */
+	private Component lbl(Item icon, Component label) {
+		Component c = Component.literal("   ").append(label);
+		iconMap.put(c, icon);
+		return c;
+	}
+
+	private void drawIcons(GuiGraphics g) {
+		for (var w : this.children()) {
+			if (w instanceof Button b && b.visible) {
+				Item it = iconMap.get(b.getMessage());
+				if (it != null) {
+					ItemStack st = iconStacks.computeIfAbsent(it, ItemStack::new);
+					g.renderItem(st, b.getX() + 3, b.getY() + 2);
+				}
+			}
+		}
+	}
+
 	@Override
 	protected void init() {
+		iconMap.clear();
 		pet = mgr.selected();
 		int px = panelX();
 		int bw = 80;
 		int gap = 4;
 		int x0 = px + 4;
-		int row1 = PANEL_Y + 36;
-		int row2 = PANEL_Y + 60;
+		int row1 = PANEL_Y + 46;
+		int row2 = PANEL_Y + 70;
+		int row3 = PANEL_Y + 94;
 
-		// rząd 1: karmienie i zabawy
-		addRenderableWidget(Button.builder(Component.translatable("minepets.button.feed"), b -> {
-			feedOpen = !feedOpen;
-			held = null;
+		// rząd 1: kategorie (Zabawy / Opieka) oraz Ustawienia i Zamknij
+		Component actBase = Component.translatable("minepets.cat.activities");
+		Component careBase = Component.translatable("minepets.cat.care");
+		if (category == 0) {
+			actBase = Component.literal("> ").append(actBase);
+		} else {
+			careBase = Component.literal("> ").append(careBase);
+		}
+		addRenderableWidget(Button.builder(lbl(Items.FISHING_ROD, actBase), b -> {
+			category = 0;
+			rebuildWidgets();
 		}).bounds(x0, row1, bw, 20).build());
 
-		addRenderableWidget(Button.builder(playLabel(), b -> {
-			pet.setPlayMode(!pet.isPlayMode());
+		addRenderableWidget(Button.builder(lbl(Items.GOLDEN_CARROT, careBase), b -> {
+			category = 1;
 			rebuildWidgets();
 		}).bounds(x0 + (bw + gap), row1, bw, 20).build());
 
-		addRenderableWidget(Button.builder(toyLabel(), b -> {
-			pet.setFetchMode(!pet.isFetchMode());
+		addRenderableWidget(Button.builder(lbl(Items.COMPARATOR, Component.translatable("minepets.button.settings")), b -> {
+			settingsOpen = !settingsOpen;
 			rebuildWidgets();
 		}).bounds(x0 + 2 * (bw + gap), row1, bw, 20).build());
 
-		addRenderableWidget(Button.builder(modeLabel("laser", pet.isLaserMode()), b -> {
-			pet.setLaserMode(!pet.isLaserMode());
-			rebuildWidgets();
-		}).bounds(x0 + 3 * (bw + gap), row1, bw, 20).build());
+		addRenderableWidget(Button.builder(lbl(Items.BARRIER, Component.translatable("minepets.button.close")), b -> onClose())
+			.bounds(x0 + 3 * (bw + gap), row1, bw, 20).build());
 
-		// rząd 2: chowany, spanie, ustawienia, zamknij
-		addRenderableWidget(Button.builder(modeLabel("hide", pet.isHideMode()), b -> {
-			pet.setHideMode(!pet.isHideMode());
-			rebuildWidgets();
-		}).bounds(x0, row2, bw, 20).build());
+		if (category == 0) {
+			// Zabawy: zabawa, zabawka, laser, chowany
+			addRenderableWidget(Button.builder(lbl(Items.LEAD, playLabel()), b -> {
+				pet.setPlayMode(!pet.isPlayMode());
+				rebuildWidgets();
+			}).bounds(x0, row2, bw, 20).build());
 
-		addRenderableWidget(Button.builder(Component.translatable("minepets.button.sleep"), b -> pet.toggleSleep())
-			.bounds(x0 + (bw + gap), row2, bw, 20).build());
+			addRenderableWidget(Button.builder(lbl(Items.SNOWBALL, toyLabel()), b -> {
+				pet.setFetchMode(!pet.isFetchMode());
+				rebuildWidgets();
+			}).bounds(x0 + (bw + gap), row2, bw, 20).build());
 
-		addRenderableWidget(Button.builder(Component.translatable("minepets.button.settings"), b -> {
-			settingsOpen = !settingsOpen;
-			rebuildWidgets();
-		}).bounds(x0 + 2 * (bw + gap), row2, bw, 20).build());
+			addRenderableWidget(Button.builder(lbl(Items.REDSTONE_TORCH, modeLabel("laser", pet.isLaserMode())), b -> {
+				pet.setLaserMode(!pet.isLaserMode());
+				rebuildWidgets();
+			}).bounds(x0 + 2 * (bw + gap), row2, bw, 20).build());
 
-		addRenderableWidget(Button.builder(Component.translatable("minepets.button.close"), b -> onClose())
-			.bounds(x0 + 3 * (bw + gap), row2, bw, 20).build());
+			addRenderableWidget(Button.builder(lbl(Items.SPYGLASS, modeLabel("hide", pet.isHideMode())), b -> {
+				pet.setHideMode(!pet.isHideMode());
+				rebuildWidgets();
+			}).bounds(x0 + 3 * (bw + gap), row2, bw, 20).build());
+		} else {
+			// Opieka: karmienie, spanie, kąpiel, gąbka + miski
+			addRenderableWidget(Button.builder(lbl(Items.COOKED_BEEF, Component.translatable("minepets.button.feed")), b -> {
+				feedOpen = !feedOpen;
+				held = null;
+			}).bounds(x0, row2, bw, 20).build());
 
-		// rząd 3: kąpiel, gąbka i miski
-		int row3 = PANEL_Y + 84;
-		addRenderableWidget(Button.builder(modeLabel("bath", pet.isBathMode()), b -> {
-			pet.setBathMode(!pet.isBathMode());
-			rebuildWidgets();
-		}).bounds(x0, row3, bw, 20).build());
+			addRenderableWidget(Button.builder(lbl(Items.RED_BED, Component.translatable("minepets.button.sleep")), b -> pet.toggleSleep())
+				.bounds(x0 + (bw + gap), row2, bw, 20).build());
 
-		addRenderableWidget(Button.builder(modeLabel("sponge", spongeHeld), b -> {
-			spongeHeld = !spongeHeld;
-			held = null;
-			if (spongeHeld && !pet.isBathMode()) {
-				pet.setBathMode(true);
-			}
-			rebuildWidgets();
-		}).bounds(x0 + (bw + gap), row3, bw, 20).build());
+			addRenderableWidget(Button.builder(lbl(Items.WATER_BUCKET, modeLabel("bath", pet.isBathMode())), b -> {
+				pet.setBathMode(!pet.isBathMode());
+				rebuildWidgets();
+			}).bounds(x0 + 2 * (bw + gap), row2, bw, 20).build());
 
-		addRenderableWidget(Button.builder(Component.translatable("minepets.button.bowlfood", mgr.bowlPercent(0)), b -> {
-			mgr.refill(0);
-			rebuildWidgets();
-		}).bounds(x0 + 2 * (bw + gap), row3, bw, 20).build());
+			addRenderableWidget(Button.builder(lbl(Items.SPONGE, modeLabel("sponge", spongeHeld)), b -> {
+				spongeHeld = !spongeHeld;
+				held = null;
+				if (spongeHeld && !pet.isBathMode()) {
+					pet.setBathMode(true);
+				}
+				rebuildWidgets();
+			}).bounds(x0 + 3 * (bw + gap), row2, bw, 20).build());
 
-		addRenderableWidget(Button.builder(Component.translatable("minepets.button.bowlwater", mgr.bowlPercent(1)), b -> {
-			mgr.refill(1);
-			rebuildWidgets();
-		}).bounds(x0 + 3 * (bw + gap), row3, bw, 20).build());
+			addRenderableWidget(Button.builder(lbl(Items.BONE, Component.translatable("minepets.button.bowlfood", mgr.bowlPercent(0))), b -> {
+				mgr.refill(0);
+				rebuildWidgets();
+			}).bounds(x0, row3, bw, 20).build());
+
+			addRenderableWidget(Button.builder(lbl(Items.GLASS_BOTTLE, Component.translatable("minepets.button.bowlwater", mgr.bowlPercent(1))), b -> {
+				mgr.refill(1);
+				rebuildWidgets();
+			}).bounds(x0 + (bw + gap), row3, bw, 20).build());
+		}
 
 		if (settingsOpen) {
 			buildSettings(px);
@@ -164,13 +212,15 @@ public class PetScreen extends Screen {
 		int lx = px + 2;
 		int rx = px + 2 + colW + 6;
 		String[] tabs = {"general", "outfit", "pets", "bond"};
-		int tw = (2 * colW + 6 - 12) / 4;
+		Item[] tabIcons = {Items.CRAFTING_TABLE, Items.LEATHER_HELMET, Items.NAME_TAG, Items.GOLDEN_APPLE};
+		int tw = 80;
 		for (int i = 0; i < 4; i++) {
 			final int page = i;
-			Component label = Component.translatable("minepets.tab." + tabs[i]);
+			Component base = Component.translatable("minepets.tab." + tabs[i]);
 			if (i == settingsPage) {
-				label = Component.literal("> ").append(label);
+				base = Component.literal("> ").append(base);
 			}
+			Component label = lbl(tabIcons[i], base);
 			addRenderableWidget(Button.builder(label, b -> {
 				settingsPage = page;
 				rebuildWidgets();
@@ -371,7 +421,7 @@ public class PetScreen extends Screen {
 	}
 
 	private Component sizeLabel() {
-		return Component.translatable("minepets.setting.size", mgr.main().size);
+		return lbl(Items.PUFFERFISH, Component.translatable("minepets.setting.size", mgr.main().size));
 	}
 
 	private Component positionLabel() {
@@ -433,6 +483,7 @@ public class PetScreen extends Screen {
 
 		drawPanel(g);
 		super.render(g, mouseX, mouseY, partialTick);
+		drawIcons(g);
 		if (settingsOpen && settingsPage == 3) {
 			drawBondInfo(g);
 		}
@@ -490,12 +541,14 @@ public class PetScreen extends Screen {
 		g.fill(bx, y + 2, bx + bw, y + 8, 0xFF202020);
 		g.fill(bx + 1, y + 3, bx + 1 + Math.round((bw - 2) * d.energy / 100f), y + 7, 0xFF55AAFF);
 
-		g.drawString(this.font, "C", x + bw + 8, y + 1, 0xFF7FE0C0);
-		int cbx = x + bw + 18;
+		g.drawString(this.font, "C", x + bw + 20, y + 1, 0xFF7FE0C0);
+		int cbx = x + bw + 31;
 		g.fill(cbx, y + 2, cbx + 50, y + 8, 0xFF202020);
 		g.fill(cbx + 1, y + 3, cbx + 1 + Math.round(48 * d.clean / 100f), y + 7, 0xFF55DDAA);
 
-		g.drawString(this.font, stateText(), px + 6, PANEL_Y + 29, 0xFFAAAAAA);
+		// osobny, wyraźny pasek ze stanem zwierzaka (np. "Śpi... zzz")
+		g.fill(px + 4, PANEL_Y + 30, px + PANEL_W - 4, PANEL_Y + 43, 0x90000000);
+		g.drawString(this.font, stateText(), px + 8, PANEL_Y + 33, 0xFFFFFFFF);
 	}
 
 	private String stateText() {
