@@ -132,8 +132,8 @@ public class PetScreen extends Screen {
 
 		if (category == 0) {
 			// Zabawy: zabawa, zabawka, laser, chowany
-			addRenderableWidget(Button.builder(lbl(Items.LEAD, playLabel()), b -> {
-				pet.setPlayMode(!pet.isPlayMode());
+			addRenderableWidget(Button.builder(lbl(Items.BOWL, modeLabel("cups", pet.isCupsMode())), b -> {
+				pet.setCupsMode(!pet.isCupsMode());
 				rebuildWidgets();
 			}).bounds(x0, row2, bw, 20).build());
 
@@ -709,6 +709,10 @@ public class PetScreen extends Screen {
 				spongeHeld = false;
 				rebuildWidgets();
 			}
+			return true;
+		}
+
+		if (btn == 0 && pet.cupsClick(mx, my)) {
 			return true;
 		}
 

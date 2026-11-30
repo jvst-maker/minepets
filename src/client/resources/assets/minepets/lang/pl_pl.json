@@ -163,5 +163,12 @@
 	"minepets.stat.clean": "Cz",
 	"minepets.stat.fun": "Zb",
 	"minepets.say.bored": "%s chce się pobawić!",
-	"minepets.setting.autoeat": "Auto jedzenie i picie: %s"
+	"minepets.setting.autoeat": "Auto jedzenie i picie: %s",
+	"minepets.button.cups": "Kubki",
+	"minepets.button.cups.on": "Kubki: TAK",
+	"minepets.state.cups_go": "Szuka smakołyka...",
+	"minepets.state.cups": "Węszy przy kubku...",
+	"minepets.say.cups.pick": "Kliknij kubek, pod którym schowasz smakołyk!",
+	"minepets.say.cups.miss": "%s: Tu nic nie ma...",
+	"minepets.say.cups.win": "%s znalazł smakołyk!"
 }

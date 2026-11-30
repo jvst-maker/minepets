@@ -30,7 +30,7 @@ import net.minecraft.world.item.Items;
 public final class PetController {
 	public enum State { IDLE, WALK, CHASE, SIT, SLEEP, EAT, HAPPY, PETTED, HELD, FALL, FETCH_GO, FETCH_BACK, GO_BED, BELLY, HIDE_GO, HIDING,
 		WHIMPER, SHELTER_GO, SHELTER, SOCIAL_GO, FLEE, YAWN, TRICK,
-		BOWL_GO, BOWL, BATH_GO, BATH, SHAKE }
+		BOWL_GO, BOWL, BATH_GO, BATH, SHAKE, CUPS_GO, CUPS }
 
 	/** zielony, żółty, niebieski, czerwony, pomarańczowy (kolory barwników z gry) */
 	/** kolory barwników: czerwony, pomarańczowy, żółty, limonkowy, zielony, błękitny, niebieski, fioletowy, różowy, biały, czarny */
@@ -102,6 +102,17 @@ public final class PetController {
 	// zabawki: laser, chowany, drapanie brzuszka
 	private boolean laserMode;
 	private boolean hideMode;
+
+	// zabawa w kubki: gracz chowa smakołyk pod jednym z trzech kubków, zwierzak zgaduje
+	private boolean cupsMode;
+	private int cupsPhase; // 0 wybór gracza, 1 pokaz smakołyku, 2 zwierzak szuka, 3 wynik
+	private int cupTreat;
+	private int cupGuess;
+	private int cupTried;
+	private boolean cupLifted;
+	private float cupsTimer;
+	private final float[] cupLift = new float[3];
+	private final boolean[] cupUp = new boolean[3];
 	private float lx;
 	private float ly;
 	private float laserTx;
@@ -135,6 +146,8 @@ public final class PetController {
 	private float splashT;
 	private float dirtyCd;
 	private float boredCd;
+	private long lastOutfitNanos;
+	private float sitBlend;
 	private int trickKind;
 
 	// zabawa z innymi zwierzakami
@@ -220,6 +233,9 @@ public final class PetController {
 		if (keep != 'h' && hideMode) {
 			stopHide();
 		}
+		if (keep != 'c' && cupsMode) {
+			setCupsMode(false);
+		}
 		if (keep != 'b' && bathMode) {
 			setBathMode(false);
 		}
@@ -245,6 +261,107 @@ public final class PetController {
 				setState(State.IDLE);
 			}
 		}
+	}
+
+	public boolean isCupsMode() {
+		return cupsMode;
+	}
+
+	public void setCupsMode(boolean on) {
+		if (on) {
+			disableOthers('c');
+			if (state == State.HELD || state == State.FALL) {
+				return;
+			}
+			cupsMode = true;
+			cupsPhase = 0;
+			cupTried = 0;
+			for (int i = 0; i < 3; i++) {
+				cupUp[i] = false;
+				cupLift[i] = 0f;
+			}
+			wake();
+			say(Component.translatable("minepets.say.cups.pick"), 4f);
+		} else {
+			cupsMode = false;
+			if (state == State.CUPS_GO || state == State.CUPS) {
+				setState(State.IDLE);
+			}
+		}
+	}
+
+	private float cupCenter(int i) {
+		float gap = Math.max(50f, data.size * 0.9f);
+		return (lastW > 0 ? lastW : 400f) / 2f + (i - 1) * gap;
+	}
+
+	/** Kliknięcie w kubek: gracz wybiera, pod którym kubkiem chowa smakołyk. */
+	public boolean cupsClick(double mx, double my) {
+		if (!cupsMode || cupsPhase != 0) {
+			return false;
+		}
+		float gy = groundY();
+		for (int i = 0; i < 3; i++) {
+			float cc = cupCenter(i);
+			if (mx >= cc - 14 && mx <= cc + 14 && my >= gy - 32 && my <= gy + 2) {
+				cupTreat = i;
+				cupUp[i] = true;
+				cupsPhase = 1;
+				cupsTimer = 1.3f;
+				cupTried = 0;
+				play("entity.item.pickup", 1.2f, 0.5f);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private void cupsTick(float dt) {
+		if (!cupsMode) {
+			return;
+		}
+		for (int i = 0; i < 3; i++) {
+			cupLift[i] += ((cupUp[i] ? 1f : 0f) - cupLift[i]) * Math.min(1f, dt * 8f);
+		}
+		cupsTimer -= dt;
+		if (cupsPhase == 1 && cupsTimer <= 0f) {
+			cupUp[cupTreat] = false;
+			cupsPhase = 2;
+			cupsTimer = 0.7f;
+		} else if (cupsPhase == 3 && cupsTimer <= 0f) {
+			for (int i = 0; i < 3; i++) {
+				cupUp[i] = false;
+			}
+			cupsPhase = 0;
+			say(Component.translatable("minepets.say.cups.pick"), 4f);
+		}
+	}
+
+	/** Zwierzak wybiera kubek: czasem trafia od razu, czasem się myli. */
+	private void startCupGuess() {
+		int[] rem = new int[3];
+		int n = 0;
+		for (int i = 0; i < 3; i++) {
+			if ((cupTried & (1 << i)) == 0) {
+				rem[n++] = i;
+			}
+		}
+		if (n == 0) {
+			cupGuess = cupTreat;
+		} else {
+			boolean treatLeft = (cupTried & (1 << cupTreat)) == 0;
+			float pTreat = n == 3 ? 0.4f : n == 2 ? 0.5f : 1f;
+			if (treatLeft && rng.nextFloat() < pTreat) {
+				cupGuess = cupTreat;
+			} else {
+				int pick;
+				do {
+					pick = rem[rng.nextInt(n)];
+				} while (n > 1 && pick == cupTreat);
+				cupGuess = pick;
+			}
+		}
+		setState(State.CUPS_GO);
 	}
 
 	public boolean isHideMode() {
@@ -596,7 +713,7 @@ public final class PetController {
 	// ------------------------------------------------------------------
 
 	private boolean modeActive() {
-		return playMode || fetchMode || laserMode || hideMode || bathMode;
+		return playMode || fetchMode || laserMode || hideMode || bathMode || cupsMode;
 	}
 
 	private boolean busyState() {
@@ -1119,6 +1236,7 @@ public final class PetController {
 		}
 
 		stateTime += dt;
+		cupsTick(dt);
 		batCd -= dt;
 		tagCd -= dt;
 		dirtyCd -= dt;
@@ -1202,6 +1320,8 @@ public final class PetController {
 					setState(State.FETCH_GO);
 				} else if (wantsChase()) {
 					setState(State.CHASE);
+				} else if (cupsMode && cupsPhase == 2 && cupsTimer <= 0f) {
+					startCupGuess();
 				} else if (stateTime > idleDur) {
 					decide(w);
 				}
@@ -1432,6 +1552,58 @@ public final class PetController {
 					setState(State.IDLE);
 				}
 				break;
+			case CUPS_GO: {
+				if (!cupsMode || cupsPhase != 2) {
+					setState(State.IDLE);
+					break;
+				}
+				float cc = cupCenter(cupGuess);
+				float stand = cc + (x < cc ? -1f : 1f) * (16f + data.size * 0.45f);
+				float dx = stand - x;
+				if (Math.abs(dx) < 4f) {
+					dir = cc > x ? 1 : -1;
+					cupLifted = false;
+					setState(State.CUPS);
+				} else {
+					dir = dx > 0f ? 1 : -1;
+					x += dir * Math.min(60f * (data.size / 56f) * dt, Math.abs(dx));
+					moving = true;
+				}
+				break;
+			}
+			case CUPS: {
+				if (!cupsMode || cupsPhase != 2) {
+					setState(State.IDLE);
+					break;
+				}
+				if (!cupLifted && stateTime > 0.8f) {
+					cupLifted = true;
+					cupUp[cupGuess] = true;
+					cupTried |= 1 << cupGuess;
+					if (cupGuess == cupTreat) {
+						cupsPhase = 3;
+						cupsTimer = 2.5f;
+						addBond(4f);
+						data.hunger = Math.min(100f, data.hunger + 10f);
+						data.happiness = Math.min(100f, data.happiness + 8f);
+						data.fun = Math.min(100f, data.fun + 25f);
+						say(Component.translatable("minepets.say.cups.win", data.name), 3.5f);
+						play(data.petType().soundHappy, 1.2f, 0.7f);
+						play("entity.generic.eat", 1f, 0.5f);
+						spawnHeart();
+						spawnHeart();
+						setState(State.HAPPY);
+					} else {
+						say(Component.translatable("minepets.say.cups.miss", data.name), 2.5f);
+						play("entity.villager.no", 1.3f, 0.4f);
+					}
+				} else if (cupLifted && stateTime > 2.0f) {
+					cupUp[cupGuess] = false;
+					cupsTimer = 0.3f;
+					setState(State.IDLE);
+				}
+				break;
+			}
 			case BOWL_GO: {
 				float dx = bowlCenter(bowlKind) - x;
 				if (Math.abs(dx) < 4f) {
@@ -1978,6 +2150,38 @@ public final class PetController {
 		}
 	}
 
+	private void drawCups(GuiGraphics g) {
+		int gy = Math.round(groundY());
+		int[] cols = {0xFFD8433A, 0xFF3A78D8, 0xFFE0B83A};
+		Font f = Minecraft.getInstance().font;
+		for (int i = 0; i < 3; i++) {
+			int cc = Math.round(cupCenter(i));
+			int lift = Math.round(cupLift[i] * 30f);
+			boolean showTreat = i == cupTreat && cupsPhase != 0 && cupUp[i];
+			if (showTreat) {
+				// smakołyk: kość pod kubkiem
+				g.fill(cc - 7, gy - 5, cc + 7, gy - 1, 0xFF3A2410);
+				g.fill(cc - 6, gy - 5, cc + 6, gy - 2, 0xFFF1E6C8);
+				g.fill(cc - 8, gy - 7, cc - 5, gy - 2, 0xFFF1E6C8);
+				g.fill(cc + 5, gy - 7, cc + 8, gy - 2, 0xFFF1E6C8);
+			}
+			int top = gy - lift - 28;
+			for (int r = 0; r < 28; r++) {
+				int half = 9 + Math.round(3f * r / 27f);
+				int col = r < 3 ? shade(cols[i], 0.25f) : r >= 25 ? mix(cols[i], 0.35f) : cols[i];
+				g.fill(cc - half - 1, top + r, cc + half + 1, top + r + 1, shade(cols[i], 0.4f));
+				g.fill(cc - half, top + r, cc + half, top + r + 1, col);
+				if (r >= 3 && r < 25) {
+					g.fill(cc - half + 2, top + r, cc - half + 4, top + r + 1, mix(cols[i], 0.25f));
+				}
+			}
+			if (cupsPhase == 0 && lift < 2) {
+				String q = "?";
+				g.drawString(f, q, cc - f.width(q) / 2, top - 11, 0xFFFFFF55);
+			}
+		}
+	}
+
 	private void drawLaser(GuiGraphics g) {
 		int ix = Math.round(lx);
 		int iy = Math.round(ly);
@@ -2046,13 +2250,41 @@ public final class PetController {
 		}
 		if (state == State.SLEEP) {
 			headFrac -= 0.22f;
-		} else if (state == State.EAT || state == State.WHIMPER) {
+		} else if (state == State.EAT || state == State.WHIMPER || state == State.CUPS) {
 			headFrac -= 0.12f;
-		} else if (state == State.SIT || state == State.PETTED || state == State.SHELTER) {
-			headFrac -= 0.04f;
+		}
+		// siedzenie: głowa podnosi się i cofa razem z tułowiem, akcesoria płynnie jadą za nią
+		boolean sitPose = state == State.SIT || state == State.PETTED || state == State.SHELTER
+			|| state == State.WHIMPER || state == State.BATH;
+		long nowN = System.nanoTime();
+		float fdt = lastOutfitNanos == 0L ? 0f : Math.min(0.1f, (nowN - lastOutfitNanos) / 1.0e9f);
+		lastOutfitNanos = nowN;
+		float target = sitPose ? 1f : 0f;
+		sitBlend += (target - sitBlend) * Math.min(1f, fdt * 10f);
+		float sitUp;
+		float sitBack;
+		if (t == PetType.FOX) {
+			sitUp = 0.14f;
+			sitBack = 0.07f;
+		} else if (t == PetType.WOLF) {
+			sitUp = 0.10f;
+			sitBack = 0.06f;
+		} else if (t == PetType.CAT || t == PetType.OCELOT) {
+			sitUp = 0.08f;
+			sitBack = 0.05f;
+		} else if (t == PetType.RABBIT) {
+			sitUp = 0.06f;
+			sitBack = 0.03f;
+		} else {
+			sitUp = -0.04f;
+			sitBack = 0f;
+		}
+		if (state != State.SLEEP) {
+			headFrac += sitUp * sitBlend;
 		}
 		float hw = headW * px;
-		int cx = Math.round(x + dir * 0.10f * px + d.accDx * 2f + shake);
+		float backShift = state == State.SLEEP ? 0f : -dir * sitBack * px * sitBlend;
+		int cx = Math.round(x + dir * 0.10f * px + d.accDx * 2f + shake + backShift);
 		int cy = Math.round(feet - bbH * px * headFrac + d.accDy * 2f);
 		int u = Math.max(1, Math.round(px / 28f));
 		int half = Math.round(hw / 2f);
@@ -2329,6 +2561,9 @@ public final class PetController {
 		}
 		if (laserMode) {
 			drawLaser(g);
+		}
+		if (cupsMode) {
+			drawCups(g);
 		}
 
 		// cząsteczki: serduszka, łzy i Z

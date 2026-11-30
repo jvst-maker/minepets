@@ -163,5 +163,12 @@
 	"minepets.stat.clean": "Cl",
 	"minepets.stat.fun": "Fn",
 	"minepets.say.bored": "%s wants to play!",
-	"minepets.setting.autoeat": "Auto eat & drink: %s"
+	"minepets.setting.autoeat": "Auto eat & drink: %s",
+	"minepets.button.cups": "Cups",
+	"minepets.button.cups.on": "Cups: ON",
+	"minepets.state.cups_go": "Looking for the treat...",
+	"minepets.state.cups": "Sniffing the cup...",
+	"minepets.say.cups.pick": "Click a cup to hide the treat!",
+	"minepets.say.cups.miss": "%s: Not here...",
+	"minepets.say.cups.win": "%s found the treat!"
 }
