@@ -158,5 +158,10 @@
 	"minepets.state.bath": "Splashing in the pool",
 	"minepets.state.shake": "Shaking off water",
 	"minepets.cat.activities": "Activities",
-	"minepets.cat.care": "Care"
+	"minepets.cat.care": "Care",
+	"minepets.stat.energy": "Zz",
+	"minepets.stat.clean": "Cl",
+	"minepets.stat.fun": "Fn",
+	"minepets.say.bored": "%s wants to play!",
+	"minepets.setting.autoeat": "Auto eat & drink: %s"
 }

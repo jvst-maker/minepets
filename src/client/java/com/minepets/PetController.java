@@ -134,6 +134,7 @@ public final class PetController {
 	private float rinseT;
 	private float splashT;
 	private float dirtyCd;
+	private float boredCd;
 	private int trickKind;
 
 	// zabawa z innymi zwierzakami
@@ -1037,11 +1038,13 @@ public final class PetController {
 		}
 		PetData bowls = PetManager.get().main();
 		if (!modeActive()) {
-			if (data.hunger < 60f && bowls.bowlFood > 0.05f && rng.nextFloat() < 0.5f) {
+			if (!bowls.autoEat) {
+				// karmienie ręczne: zwierzak nie chodzi do misek
+			} else if (data.hunger < 60f && bowls.bowlFood > 0.05f && rng.nextFloat() < 0.5f) {
 				goBowl(0);
 				return;
 			}
-			if (bowls.bowlWater > 0.05f && rng.nextFloat() < 0.1f) {
+			if (bowls.autoEat && bowls.bowlWater > 0.05f && rng.nextFloat() < 0.1f) {
 				goBowl(1);
 				return;
 			}
@@ -1120,6 +1123,18 @@ public final class PetController {
 		tagCd -= dt;
 		dirtyCd -= dt;
 		data.clean = Math.max(0f, data.clean - dt / 90f);
+		// zabawa: spada z czasem, rośnie, gdy zwierzak się bawi (pościg, aport, berek, sztuczki)
+		boolean playing = state == State.CHASE || state == State.FETCH_GO || state == State.FETCH_BACK
+			|| state == State.SOCIAL_GO || state == State.FLEE || state == State.TRICK;
+		data.fun = playing ? Math.min(100f, data.fun + dt * 4f) : Math.max(0f, data.fun - dt / 100f);
+		if (data.fun < 20f) {
+			data.happiness = Math.max(0f, data.happiness - dt / 200f);
+		}
+		boredCd -= dt;
+		if (data.fun < 25f && boredCd <= 0f && (state == State.IDLE || state == State.SIT)) {
+			boredCd = 60f;
+			say(Component.translatable("minepets.say.bored", data.name), 4f);
+		}
 		whimperCd -= dt;
 		scaredT -= dt;
 		boolean calmState = state == State.IDLE || state == State.WALK || state == State.SIT || state == State.SHELTER

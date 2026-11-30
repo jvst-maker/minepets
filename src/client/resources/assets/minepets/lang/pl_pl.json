@@ -158,5 +158,10 @@
 	"minepets.state.bath": "Taplanie w basenie",
 	"minepets.state.shake": "Otrzepuje się",
 	"minepets.cat.activities": "Zabawy",
-	"minepets.cat.care": "Opieka"
+	"minepets.cat.care": "Opieka",
+	"minepets.stat.energy": "Sn",
+	"minepets.stat.clean": "Cz",
+	"minepets.stat.fun": "Zb",
+	"minepets.say.bored": "%s chce się pobawić!",
+	"minepets.setting.autoeat": "Auto jedzenie i picie: %s"
 }

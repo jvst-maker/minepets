@@ -24,6 +24,8 @@ public final class PetData {
 	public float energy = 100f;
 	/** czystość 0-100 (spada z czasem, mycie przywraca do 100) */
 	public float clean = 100f;
+	/** zabawa 0-100 (spada z czasem, rośnie podczas wspólnej zabawy) */
+	public float fun = 80f;
 	public long lastSeen = System.currentTimeMillis();
 
 	// ubranka i akcesoria (indeks koloru z PetController.DYE, -1 = brak)
@@ -51,6 +53,8 @@ public final class PetData {
 	public float bowlFood = 1f;
 	public float bowlWater = 1f;
 	public boolean reactions = true;
+	/** automatyczne jedzenie i picie z misek (wyłączone = karmienie ręczne) */
+	public boolean autoEat = true;
 	/** w deszczu pojawia się daszek, pod który chowają się zwierzaki */
 	public boolean rainShelter = true;
 	public boolean visible = true;
@@ -85,6 +89,7 @@ public final class PetData {
 		bedStyle = m.bedStyle;
 		bedX = m.bedX;
 		reactions = m.reactions;
+		autoEat = m.autoEat;
 		bondEnabled = m.bondEnabled;
 		rainShelter = m.rainShelter;
 	}
@@ -138,6 +143,7 @@ public final class PetData {
 		happiness = Math.max(Math.min(happiness, 15f), happiness - Math.min(minutes * 0.5f, 35f));
 		energy = Math.min(100f, energy + Math.min(minutes, 50f));
 		clean = Math.max(Math.min(clean, 20f), clean - Math.min(minutes * 0.3f, 40f));
+		fun = Math.max(Math.min(fun, 20f), fun - Math.min(minutes * 0.4f, 35f));
 	}
 
 	public void save() {

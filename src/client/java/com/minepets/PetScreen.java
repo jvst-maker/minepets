@@ -14,6 +14,8 @@ import java.util.Map;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 
 /**
  * Przezroczysty ekran interakcji ze zwierzakiem. Gra widoczna jest w tle, a zwierzak (rysowany przez HUD)
@@ -82,7 +84,8 @@ public class PetScreen extends Screen {
 			if (w instanceof Button b && b.visible) {
 				Item it = iconMap.get(b.getMessage());
 				if (it != null) {
-					ItemStack st = iconStacks.computeIfAbsent(it, ItemStack::new);
+					ItemStack st = iconStacks.computeIfAbsent(it, i -> i == Items.POTION
+						? PotionContents.createItemStack(Items.POTION, Potions.WATER) : new ItemStack(i));
 					g.renderItem(st, b.getX() + 3, b.getY() + 2);
 				}
 			}
@@ -177,7 +180,7 @@ public class PetScreen extends Screen {
 				rebuildWidgets();
 			}).bounds(x0, row3, bw, 20).build());
 
-			addRenderableWidget(Button.builder(lbl(Items.GLASS_BOTTLE, Component.translatable("minepets.button.bowlwater", mgr.bowlPercent(1))), b -> {
+			addRenderableWidget(Button.builder(lbl(Items.POTION, Component.translatable("minepets.button.bowlwater", mgr.bowlPercent(1))), b -> {
 				mgr.refill(1);
 				rebuildWidgets();
 			}).bounds(x0 + (bw + gap), row3, bw, 20).build());
@@ -305,6 +308,12 @@ public class PetScreen extends Screen {
 			d.rainShelter = !d.rainShelter;
 			b.setMessage(toggleLabel("minepets.setting.rainshelter", d.rainShelter));
 		}).bounds(rx, y, colW, 20).build());
+		y += 24;
+
+		addRenderableWidget(Button.builder(toggleLabel("minepets.setting.autoeat", d.autoEat), b -> {
+			d.autoEat = !d.autoEat;
+			b.setMessage(toggleLabel("minepets.setting.autoeat", d.autoEat));
+		}).bounds(lx, y, colW, 20).build());
 	}
 
 	private void buildBond(int lx, int rx, int y, int colW) {
@@ -561,7 +570,7 @@ public class PetScreen extends Screen {
 	}
 
 	private int settingsHeight() {
-		int[] rows = {5, 1, 2, 2};
+		int[] rows = {6, 1, 2, 2};
 		return 32 + rows[Math.max(0, Math.min(3, settingsPage))] * 24 + (settingsPage == 3 ? 52 : 0);
 	}
 
@@ -614,12 +623,18 @@ public class PetScreen extends Screen {
 			}
 		}
 		x += 5 * 9 + 10;
-		// energia i czystość: paski
-		g.drawString(this.font, "Z", x, y + 1, 0xFFB0C8FF);
-		Ui.bar(g, x + 10, y + 1, 60, 8, d.energy / 100f, 0xFF7FC4FF, 0xFF2E7FD8);
-		x += 10 + 60 + 10;
-		g.drawString(this.font, "C", x, y + 1, 0xFF7FE0C0);
-		Ui.bar(g, x + 10, y + 1, 50, 8, d.clean / 100f, 0xFF7FF0CC, 0xFF1FB88A);
+		// sen, czystość i zabawa: trzy równe paski w równych odstępach
+		String[] names = {Component.translatable("minepets.stat.energy").getString(),
+			Component.translatable("minepets.stat.clean").getString(),
+			Component.translatable("minepets.stat.fun").getString()};
+		float[] vals = {d.energy, d.clean, d.fun};
+		int[] cols = {0xFFB0C8FF, 0xFF7FE0C0, 0xFFFFB0D8};
+		int[][] grads = {{0xFF7FC4FF, 0xFF2E7FD8}, {0xFF7FF0CC, 0xFF1FB88A}, {0xFFFF9FD0, 0xFFD0457F}};
+		for (int i = 0; i < 3; i++) {
+			int bx = x + i * 64;
+			g.drawString(this.font, names[i], bx, y + 1, cols[i]);
+			Ui.bar(g, bx + 14, y + 1, 44, 8, vals[i] / 100f, grads[i][0], grads[i][1]);
+		}
 
 		// pasek ze stanem zwierzaka z kolorowym akcentem (np. "Śpi... zzz")
 		g.fill(px + 5, PANEL_Y + 30, px + PANEL_W - 5, PANEL_Y + 43, 0xA0000000);
