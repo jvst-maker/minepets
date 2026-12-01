@@ -145,6 +145,7 @@ public final class PetController {
 	private boolean washed;
 	private float rinseT;
 	private float splashT;
+	private float fallDmg;
 	private float jumpLift;
 	private float jumpFromX;
 	private float jumpToX;
@@ -695,6 +696,15 @@ public final class PetController {
 	public void release() {
 		if (state == State.HELD) {
 			vy = 0f;
+			// upuszczony powyżej połowy ekranu: po upadku dostanie obrażeń (0,5 serca, z samej góry 1 serce)
+			fallDmg = 0f;
+			if (lastH > 0) {
+				if (y < lastH * 0.25f) {
+					fallDmg = 20f;
+				} else if (y < lastH * 0.5f) {
+					fallDmg = 10f;
+				}
+			}
 			setState(State.FALL);
 		}
 	}
@@ -1119,6 +1129,56 @@ public final class PetController {
 			play(data.petType().soundHappy, 1.0f, 0.5f);
 			setState(State.YAWN);
 		}
+	}
+
+	/** Twarde lądowanie: obrażenia (serduszka humoru), dźwięk i cząsteczki (kurz, gwiazdki, czerwone iskry). */
+	private void landHard() {
+		float dmg = fallDmg;
+		fallDmg = 0f;
+		data.happiness = Math.max(0f, data.happiness - dmg);
+		boolean big = dmg >= 20f;
+		play(big ? "entity.generic.big_fall" : "entity.generic.small_fall", 1f, 0.7f);
+		play(data.petType().soundHungry, 1.2f, 0.7f);
+		say(Component.translatable(big ? "minepets.say.hurt.big" : "minepets.say.hurt", data.name), 3f);
+		float gy = groundY();
+		// kurz rozchodzi się na boki
+		for (int i = 0; i < 14; i++) {
+			Particle p = new Particle();
+			p.x = x + (rng.nextFloat() - 0.5f) * data.size * 0.6f;
+			p.y = gy - 1f;
+			p.vx = (i % 2 == 0 ? 1f : -1f) * (30f + rng.nextFloat() * 60f);
+			p.vy = -(8f + rng.nextFloat() * 22f);
+			p.life = 0.5f + rng.nextFloat() * 0.3f;
+			p.color = rng.nextBoolean() ? 0xFFC9B99A : 0xFFA89878;
+			p.grav = 60f;
+			particles.add(p);
+		}
+		// gwiazdki nad głową
+		for (int i = 0; i < 6; i++) {
+			Particle p = new Particle();
+			p.x = x + (rng.nextFloat() - 0.5f) * data.size * 0.8f;
+			p.y = Math.max(0f, gy - 0.5f * data.size * data.petType().sizeMul);
+			p.vx = (rng.nextFloat() - 0.5f) * 50f;
+			p.vy = -(30f + rng.nextFloat() * 40f);
+			p.life = 0.8f;
+			p.color = 0xFFFFE055;
+			p.grav = 120f;
+			particles.add(p);
+		}
+		// czerwone iskry obrażeń
+		for (int i = 0; i < (big ? 8 : 4); i++) {
+			Particle p = new Particle();
+			p.x = x + (rng.nextFloat() - 0.5f) * data.size * 0.5f;
+			p.y = gy - 0.3f * data.size;
+			p.vx = (rng.nextFloat() - 0.5f) * 60f;
+			p.vy = -(40f + rng.nextFloat() * 50f);
+			p.life = 0.7f;
+			p.color = 0xFFE03030;
+			p.grav = 200f;
+			particles.add(p);
+		}
+		tearTimer = 0f;
+		setState(State.WHIMPER);
 	}
 
 	private void spawnTear() {
@@ -1918,7 +1978,11 @@ public final class PetController {
 				if (y >= ground) {
 					y = ground;
 					vy = 0f;
-					setState(State.IDLE);
+					if (fallDmg > 0f) {
+						landHard();
+					} else {
+						setState(State.IDLE);
+					}
 				}
 				break;
 			default:
@@ -2359,14 +2423,14 @@ public final class PetController {
 			headFrac = 0.60f;
 			headW = 0.45f;
 		} else if (t == PetType.HAMSTER) {
-			headFrac = 0.33f;
-			headW = 0.27f;
+			headFrac = 0.60f;
+			headW = 0.40f;
 		} else {
 			headFrac = 0.54f;
 			headW = 0.42f;
 		}
 		if (state == State.SLEEP) {
-			headFrac -= t == PetType.HAMSTER ? 0.13f : 0.22f;
+			headFrac -= t == PetType.HAMSTER ? 0.40f : 0.22f;
 		} else if (state == State.EAT || state == State.WHIMPER || state == State.CUPS) {
 			headFrac -= 0.12f;
 		}
@@ -2390,8 +2454,8 @@ public final class PetController {
 			sitUp = 0.19f;
 			sitBack = 0.06f;
 		} else if (t == PetType.HAMSTER) {
-			sitUp = 0.42f;
-			sitBack = 0.09f;
+			sitUp = 0.36f;
+			sitBack = 0.13f;
 		} else if (t == PetType.RABBIT) {
 			sitUp = 0.12f;
 			sitBack = 0.04f;
@@ -2404,7 +2468,7 @@ public final class PetController {
 		}
 		float hw = headW * px;
 		float backShift = state == State.SLEEP ? 0f : -dir * sitBack * px * sitBlend;
-		float headDx = t == PetType.HAMSTER ? 0.165f : 0.10f;
+		float headDx = t == PetType.HAMSTER ? 0.18f : 0.10f;
 		int cx = Math.round(x + dir * headDx * px + d.accDx * 2f + shake + backShift);
 		int cy = Math.round(feet - bbH * px * headFrac + d.accDy * 2f);
 		int u = Math.max(1, Math.round(px / 28f));
@@ -2597,7 +2661,13 @@ public final class PetController {
 			hop = -kick * 0.035f * px;
 		}
 		if (state == State.BELLY) {
-			hop = -(float) Math.abs(Math.sin(stateTime * 7f)) * 0.05f * px;
+			PetType bt = data.petType();
+			if (bt == PetType.CHICKEN || bt == PetType.HAMSTER) {
+				hop = -(float) Math.abs(Math.sin(stateTime * 7f)) * 0.05f * px;
+			} else {
+				// odwrócony model (Dinnerbone) wisi 0,1 bloku nad ziemią: opuszczamy go, żeby grzbiet dotykał podłoża
+				hop = 0.1f * px;
+			}
 		}
 		if (state == State.SLEEP) {
 			// spokojny oddech

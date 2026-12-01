@@ -170,5 +170,7 @@
 	"minepets.say.cups.win": "%s znalazł smakołyk!",
 	"minepets.state.pool_in": "Wskakuje do basenu!",
 	"minepets.state.pool_out": "Wyskakuje z basenu!",
-	"entity.minecraft.hamster": "Chomik"
+	"entity.minecraft.hamster": "Chomik",
+	"minepets.say.hurt": "%s: Aua!",
+	"minepets.say.hurt.big": "%s: To mocno zabolało!"
 }
