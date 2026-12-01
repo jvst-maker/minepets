@@ -406,12 +406,9 @@ public final class PetManager {
 		int wc = Math.round(b.poolWaterY());
 		double ts = System.nanoTime() / 1.0e9;
 
-		// cień pod basenem
-		for (int xi = -half - 2; xi < half + 2; xi++) {
-			float s = ell(Math.max(-half, Math.min(half - 1, xi)), half);
-			int yb = gy - ry + Math.round(ry * s);
-			g.fill(cx + xi, yb, cx + xi + 1, yb + 3, 0x28000000);
-		}
+		// cień przy ziemi: basen styka się z podłożem na całym obwodzie
+		g.fill(cx - half - 2, gy, cx + half + 2, gy + 1, 0x38000000);
+		g.fill(cx - half, gy + 1, cx + half, gy + 3, 0x22000000);
 
 		for (int xi = -half; xi < half; xi++) {
 			float s = ell(xi, half);
@@ -505,7 +502,7 @@ public final class PetManager {
 		for (int xi = -half; xi < half; xi++) {
 			float s = ell(xi, half);
 			int yTop = ct + Math.round(ry * s);
-			int yBot = gy - ry + Math.round(ry * s);
+			int yBot = gy;
 			int x = cx + xi;
 			float f = Math.abs((xi + 0.5f) / half);
 			int col = f > 0.9f ? P_WALL_DARK : f > 0.7f ? P_WALL_SIDE : (xi + 0.5f) < 0 && f > 0.35f ? P_WALL_LIGHT : P_WALL;
@@ -524,7 +521,7 @@ public final class PetManager {
 			int sx = cx + (int) Math.round(Math.sin(th) * (half - 1));
 			float s = ell(sx - cx, half);
 			int yTop = ct + Math.round(ry * s) + 3;
-			int yBot = gy - ry + Math.round(ry * s) - 1;
+			int yBot = gy - 1;
 			g.fill(sx, yTop, sx + 1, yBot, P_SEAM);
 			g.fill(sx + 1, yTop, sx + 2, yBot, 0x30FFFFFF);
 		}

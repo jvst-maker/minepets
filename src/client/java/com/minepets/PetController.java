@@ -915,6 +915,11 @@ public final class PetController {
 		return groundY() - poolRy() - wh + Math.max(3f, wh * 0.2f);
 	}
 
+	/** Podwyższenie, na którym zwierzak stoi w basenie, żeby było go dobrze widać. */
+	private float poolStandLift() {
+		return 0.6f * tubHeight();
+	}
+
 	private float poolSideX(int side) {
 		return PetManager.get().tubX(this) + side * (tubHalfWidth() + 0.55f * scaled() + 4f);
 	}
@@ -1142,7 +1147,7 @@ public final class PetController {
 	private void setState(State s) {
 		state = s;
 		stateTime = 0f;
-		if (s != State.POOL_IN && s != State.POOL_OUT) {
+		if (s != State.POOL_IN && s != State.POOL_OUT && s != State.BATH) {
 			jumpLift = 0f;
 		}
 		if (s == State.IDLE) {
@@ -1748,9 +1753,9 @@ public final class PetController {
 				float t = Math.min(1f, stateTime / 0.8f);
 				float cxp = PetManager.get().tubX(this);
 				x = jumpFromX + (cxp - jumpFromX) * t;
-				jumpLift = (float) Math.sin(Math.PI * t) * (tubHeight() + 0.45f * scaled());
+				jumpLift = (float) Math.sin(Math.PI * t) * (tubHeight() + 0.45f * scaled()) + poolStandLift() * t;
 				if (t >= 1f) {
-					jumpLift = 0f;
+					jumpLift = poolStandLift();
 					x = cxp;
 					scrubT = 0f;
 					foam = 0f;
@@ -1765,7 +1770,7 @@ public final class PetController {
 			case POOL_OUT: {
 				float t = Math.min(1f, stateTime / 0.8f);
 				x = jumpFromX + (jumpToX - jumpFromX) * t;
-				jumpLift = (float) Math.sin(Math.PI * t) * (tubHeight() + 0.45f * scaled());
+				jumpLift = (float) Math.sin(Math.PI * t) * (tubHeight() + 0.45f * scaled()) + poolStandLift() * (1f - t);
 				if (t >= 1f) {
 					jumpLift = 0f;
 					x = jumpToX;
@@ -1784,7 +1789,8 @@ public final class PetController {
 					startPoolOut(false);
 					break;
 				}
-				// taplanie się w wodzie
+				// taplanie się w wodzie, na podwyższeniu (widać całego zwierzaka)
+				jumpLift = poolStandLift();
 				dir = ((int) (stateTime * 1.4f)) % 2 == 0 ? 1 : -1;
 				splashT -= dt;
 				if (splashT <= 0f) {

@@ -292,23 +292,22 @@ public class PetScreen extends Screen {
 			d.bedColor = (d.bedColor + 1) % PetController.BED_COLORS.length;
 			b.setMessage(bedColorLabel());
 		}).bounds(lx, y, colW, 20).build());
-		y += 24;
 
 		addRenderableWidget(Button.builder(toggleLabel("minepets.setting.reactions", d.reactions), b -> {
 			d.reactions = !d.reactions;
 			b.setMessage(toggleLabel("minepets.setting.reactions", d.reactions));
-		}).bounds(lx, y, colW, 20).build());
+		}).bounds(rx, y, colW, 20).build());
+		y += 24;
 
 		addRenderableWidget(Button.builder(toggleLabel("minepets.setting.rainshelter", d.rainShelter), b -> {
 			d.rainShelter = !d.rainShelter;
 			b.setMessage(toggleLabel("minepets.setting.rainshelter", d.rainShelter));
-		}).bounds(rx, y, colW, 20).build());
-		y += 24;
+		}).bounds(lx, y, colW, 20).build());
 
 		addRenderableWidget(Button.builder(toggleLabel("minepets.setting.autoeat", d.autoEat), b -> {
 			d.autoEat = !d.autoEat;
 			b.setMessage(toggleLabel("minepets.setting.autoeat", d.autoEat));
-		}).bounds(lx, y, colW, 20).build());
+		}).bounds(rx, y, colW, 20).build());
 	}
 
 	private void buildBond(int lx, int rx, int y, int colW) {
@@ -562,7 +561,7 @@ public class PetScreen extends Screen {
 	}
 
 	private int settingsHeight() {
-		int[] rows = {6, 1, 2, 2};
+		int[] rows = {5, 1, 2, 2};
 		return 32 + rows[Math.max(0, Math.min(3, settingsPage))] * 24 + (settingsPage == 3 ? 52 : 0);
 	}
 
