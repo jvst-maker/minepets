@@ -70,7 +70,6 @@ public final class PetData {
 	/** 0 zielony, 1 żółty, 2 niebieski, 3 czerwony, 4 pomarańczowy */
 	public int bedColor = 0;
 	/** 0 posłanie, 1 kojec (z płotkiem) */
-	public int bedStyle = 0;
 	/** pozycja środka posłania jako ułamek szerokości ekranu */
 	public float bedX = 0.12f;
 
@@ -86,7 +85,6 @@ public final class PetData {
 		groundOffset = m.groundOffset;
 		bedEnabled = m.bedEnabled;
 		bedColor = m.bedColor;
-		bedStyle = m.bedStyle;
 		bedX = m.bedX;
 		reactions = m.reactions;
 		autoEat = m.autoEat;

@@ -292,11 +292,6 @@ public class PetScreen extends Screen {
 			d.bedColor = (d.bedColor + 1) % PetController.BED_COLORS.length;
 			b.setMessage(bedColorLabel());
 		}).bounds(lx, y, colW, 20).build());
-
-		addRenderableWidget(Button.builder(bedStyleLabel(), b -> {
-			d.bedStyle = d.bedStyle == 0 ? 1 : 0;
-			b.setMessage(bedStyleLabel());
-		}).bounds(rx, y, colW, 20).build());
 		y += 24;
 
 		addRenderableWidget(Button.builder(toggleLabel("minepets.setting.reactions", d.reactions), b -> {
@@ -445,11 +440,6 @@ public class PetScreen extends Screen {
 		return Component.translatable("minepets.setting.bedcolor", Component.translatable("minepets.color." + COLOR_KEYS[c]));
 	}
 
-	private Component bedStyleLabel() {
-		return Component.translatable("minepets.setting.bedstyle",
-			Component.translatable(mgr.main().bedStyle == 1 ? "minepets.style.pen" : "minepets.style.bed"));
-	}
-
 	private Component toggleLabel(String key, boolean on) {
 		return Component.translatable(key, Component.translatable(on ? "minepets.on" : "minepets.off"));
 	}
@@ -558,6 +548,8 @@ public class PetScreen extends Screen {
 				return 0xFFFF6060;
 			case BATH_GO:
 			case BATH:
+			case POOL_IN:
+			case POOL_OUT:
 			case SHAKE:
 				return 0xFF55DDF0;
 			case EAT:

@@ -30,7 +30,7 @@ import net.minecraft.world.item.Items;
 public final class PetController {
 	public enum State { IDLE, WALK, CHASE, SIT, SLEEP, EAT, HAPPY, PETTED, HELD, FALL, FETCH_GO, FETCH_BACK, GO_BED, BELLY, HIDE_GO, HIDING,
 		WHIMPER, SHELTER_GO, SHELTER, SOCIAL_GO, FLEE, YAWN, TRICK,
-		BOWL_GO, BOWL, BATH_GO, BATH, SHAKE, CUPS_GO, CUPS }
+		BOWL_GO, BOWL, BATH_GO, BATH, SHAKE, CUPS_GO, CUPS, POOL_IN, POOL_OUT }
 
 	/** zielony, żółty, niebieski, czerwony, pomarańczowy (kolory barwników z gry) */
 	/** kolory barwników: czerwony, pomarańczowy, żółty, limonkowy, zielony, błękitny, niebieski, fioletowy, różowy, biały, czarny */
@@ -110,6 +110,7 @@ public final class PetController {
 	private int cupGuess;
 	private int cupTried;
 	private boolean cupLifted;
+	private boolean berryLanded;
 	private float cupsTimer;
 	private final float[] cupLift = new float[3];
 	private final boolean[] cupUp = new boolean[3];
@@ -144,6 +145,10 @@ public final class PetController {
 	private boolean washed;
 	private float rinseT;
 	private float splashT;
+	private float jumpLift;
+	private float jumpFromX;
+	private float jumpToX;
+	private boolean outShake;
 	private float dirtyCd;
 	private float boredCd;
 	private long lastOutfitNanos;
@@ -291,7 +296,7 @@ public final class PetController {
 	}
 
 	private float cupCenter(int i) {
-		float gap = Math.max(50f, data.size * 0.9f);
+		float gap = Math.max(26f, data.size * 0.45f);
 		return (lastW > 0 ? lastW : 400f) / 2f + (i - 1) * gap;
 	}
 
@@ -303,12 +308,13 @@ public final class PetController {
 		float gy = groundY();
 		for (int i = 0; i < 3; i++) {
 			float cc = cupCenter(i);
-			if (mx >= cc - 14 && mx <= cc + 14 && my >= gy - 32 && my <= gy + 2) {
+			if (mx >= cc - 8 && mx <= cc + 8 && my >= gy - 18 && my <= gy + 2) {
 				cupTreat = i;
 				cupUp[i] = true;
 				cupsPhase = 1;
-				cupsTimer = 1.3f;
+				cupsTimer = 1.9f;
 				cupTried = 0;
+				berryLanded = false;
 				play("entity.item.pickup", 1.2f, 0.5f);
 				return true;
 			}
@@ -324,6 +330,17 @@ public final class PetController {
 			cupLift[i] += ((cupUp[i] ? 1f : 0f) - cupLift[i]) * Math.min(1f, dt * 8f);
 		}
 		cupsTimer -= dt;
+		if (cupsPhase == 1) {
+			// kładzenie smaczka: kubek się unosi, jagoda spada na ziemię, kubek ją przykrywa
+			float e = 1.9f - cupsTimer;
+			if (e >= 1.2f) {
+				cupUp[cupTreat] = false;
+			}
+			if (!berryLanded && e >= 0.75f) {
+				berryLanded = true;
+				play("entity.item.pickup", 1.5f, 0.4f);
+			}
+		}
 		if (cupsPhase == 1 && cupsTimer <= 0f) {
 			cupUp[cupTreat] = false;
 			cupsPhase = 2;
@@ -528,7 +545,7 @@ public final class PetController {
 			return false;
 		}
 		float ground = lastH - data.groundOffset;
-		float top = ground - Math.max(BED_H * bedCell(), data.bedStyle == 1 ? 0.8f * data.size : 0f);
+		float top = ground - (float) (BED_H * bedCell());
 		return Math.abs(mx - bedCenter()) <= bedWidth() / 2f && my >= top && my <= ground + 6f;
 	}
 
@@ -719,7 +736,7 @@ public final class PetController {
 	private boolean busyState() {
 		return state == State.HELD || state == State.FALL || state == State.EAT || state == State.HIDING
 			|| state == State.HIDE_GO || state == State.BELLY || state == State.BATH_GO || state == State.BATH
-			|| state == State.SHAKE;
+			|| state == State.SHAKE || state == State.POOL_IN || state == State.POOL_OUT;
 	}
 
 	/** Czy zwierzak może się teraz bawić z kolegą. */
@@ -881,6 +898,54 @@ public final class PetController {
 		return foam;
 	}
 
+	/** Basen jest widoczny: tryb kąpieli albo skok do/z basenu albo otrząsanie. */
+	boolean poolActive() {
+		return bathMode || state == State.POOL_IN || state == State.POOL_OUT || state == State.SHAKE
+			|| state == State.BATH_GO || state == State.BATH;
+	}
+
+	/** Pionowy promień elipsy basenu (px). */
+	int poolRy() {
+		return Math.max(5, Math.round(tubHalfWidth() * 0.22f));
+	}
+
+	/** Poziom wody (środek elipsy wody) w px na ekranie. */
+	float poolWaterY() {
+		float wh = tubHeight();
+		return groundY() - poolRy() - wh + Math.max(3f, wh * 0.2f);
+	}
+
+	private float poolSideX(int side) {
+		return PetManager.get().tubX(this) + side * (tubHalfWidth() + 0.55f * scaled() + 4f);
+	}
+
+	private void startPoolOut(boolean shake) {
+		bathMode = false;
+		outShake = shake;
+		jumpFromX = x;
+		float cx = PetManager.get().tubX(this);
+		int side = jumpToX < cx ? -1 : 1; // wyskakuje tam, skąd wskoczył
+		jumpToX = poolSideX(side);
+		dir = side;
+		setState(State.POOL_OUT);
+		spawnSplash(10, 1f);
+		play("entity.generic.splash", 1.1f, 0.5f);
+	}
+
+	private void spawnSplash(int n, float power) {
+		for (int i = 0; i < n; i++) {
+			Particle p = new Particle();
+			float hw = tubHalfWidth() - 6f;
+			p.x = PetManager.get().tubX(this) + (rng.nextFloat() * 2f - 1f) * hw * 0.8f;
+			p.y = poolWaterY();
+			p.vx = (rng.nextFloat() - 0.5f) * 140f * power;
+			p.vy = -(70f + rng.nextFloat() * 110f) * power;
+			p.life = 0.9f;
+			p.color = rng.nextInt(3) == 0 ? 0xFFFFFFFF : 0xFF8CC8FF;
+			particles.add(p);
+		}
+	}
+
 	public boolean isBathing() {
 		return state == State.BATH;
 	}
@@ -901,9 +966,13 @@ public final class PetController {
 			bathMode = true;
 			setState(State.BATH_GO);
 		} else {
-			bathMode = false;
-			if (state == State.BATH_GO || state == State.BATH || state == State.SHAKE) {
-				setState(State.IDLE);
+			if (state == State.BATH || state == State.POOL_IN) {
+				startPoolOut(false);
+			} else {
+				bathMode = false;
+				if (state == State.BATH_GO || state == State.SHAKE) {
+					setState(State.IDLE);
+				}
 			}
 		}
 	}
@@ -936,7 +1005,7 @@ public final class PetController {
 	private void spawnDroplet(boolean fromWater) {
 		Particle p = new Particle();
 		p.x = x + (rng.nextFloat() - 0.5f) * data.size * 0.8f;
-		p.y = fromWater ? groundY() - tubHeight() : hy0 + 0.4f * data.size;
+		p.y = fromWater ? poolWaterY() : hy0 + 0.4f * data.size;
 		p.vx = (rng.nextFloat() - 0.5f) * 110f;
 		p.vy = -50f - rng.nextFloat() * 60f;
 		p.life = 0.7f;
@@ -947,7 +1016,7 @@ public final class PetController {
 	private void spawnBubble() {
 		Particle p = new Particle();
 		p.x = x + (rng.nextFloat() - 0.5f) * data.size * 0.9f;
-		p.y = groundY() - tubHeight() * (0.2f + 0.7f * rng.nextFloat());
+		p.y = poolWaterY() - 2f - rng.nextFloat() * 0.5f * tubHeight();
 		p.vx = (rng.nextFloat() - 0.5f) * 10f;
 		p.vy = -14f;
 		p.life = 0.9f + rng.nextFloat() * 0.5f;
@@ -1073,6 +1142,9 @@ public final class PetController {
 	private void setState(State s) {
 		state = s;
 		stateTime = 0f;
+		if (s != State.POOL_IN && s != State.POOL_OUT) {
+			jumpLift = 0f;
+		}
 		if (s == State.IDLE) {
 			idleDur = 1.5f + rng.nextFloat() * 4f;
 		}
@@ -1558,7 +1630,7 @@ public final class PetController {
 					break;
 				}
 				float cc = cupCenter(cupGuess);
-				float stand = cc + (x < cc ? -1f : 1f) * (16f + data.size * 0.45f);
+				float stand = cc + (x < cc ? -1f : 1f) * (10f + data.size * 0.45f);
 				float dx = stand - x;
 				if (Math.abs(dx) < 4f) {
 					dir = cc > x ? 1 : -1;
@@ -1654,13 +1726,17 @@ public final class PetController {
 					setState(State.IDLE);
 					break;
 				}
-				float dx = PetManager.get().tubX(this) - x;
+				float cxp = PetManager.get().tubX(this);
+				if (jumpToX == 0f || stateTime < 0.02f) {
+					jumpToX = poolSideX(x < cxp ? -1 : 1);
+				}
+				float dx = jumpToX - x;
 				if (Math.abs(dx) < 4f) {
-					scrubT = 0f;
-					foam = 0f;
-					washed = false;
-					rinseT = 0f;
-					setState(State.BATH);
+					jumpFromX = x;
+					jumpToX = x < cxp ? poolSideX(-1) : poolSideX(1);
+					dir = x < cxp ? 1 : -1;
+					play("entity.player.attack.sweep", 1.4f, 0.2f);
+					setState(State.POOL_IN);
 				} else {
 					dir = dx > 0f ? 1 : -1;
 					x += dir * Math.min(70f * (data.size / 56f) * dt, Math.abs(dx));
@@ -1668,9 +1744,44 @@ public final class PetController {
 				}
 				break;
 			}
+			case POOL_IN: {
+				float t = Math.min(1f, stateTime / 0.8f);
+				float cxp = PetManager.get().tubX(this);
+				x = jumpFromX + (cxp - jumpFromX) * t;
+				jumpLift = (float) Math.sin(Math.PI * t) * (tubHeight() + 0.45f * scaled());
+				if (t >= 1f) {
+					jumpLift = 0f;
+					x = cxp;
+					scrubT = 0f;
+					foam = 0f;
+					washed = false;
+					rinseT = 0f;
+					spawnSplash(26, 1.3f);
+					play("entity.generic.splash", 1f, 0.7f);
+					setState(State.BATH);
+				}
+				break;
+			}
+			case POOL_OUT: {
+				float t = Math.min(1f, stateTime / 0.8f);
+				x = jumpFromX + (jumpToX - jumpFromX) * t;
+				jumpLift = (float) Math.sin(Math.PI * t) * (tubHeight() + 0.45f * scaled());
+				if (t >= 1f) {
+					jumpLift = 0f;
+					x = jumpToX;
+					foam = 0f;
+					if (outShake) {
+						setState(State.SHAKE);
+						play(data.petType().soundHappy, 1.1f, 0.6f);
+					} else {
+						setState(State.IDLE);
+					}
+				}
+				break;
+			}
 			case BATH: {
 				if (!bathMode) {
-					setState(State.IDLE);
+					startPoolOut(false);
 					break;
 				}
 				// taplanie się w wodzie
@@ -1679,7 +1790,11 @@ public final class PetController {
 				if (splashT <= 0f) {
 					splashT = 0.3f;
 					spawnDroplet(true);
+					spawnDroplet(true);
 					spawnBubble();
+					if (rng.nextInt(3) == 0) {
+						spawnSplash(5, 0.6f);
+					}
 					if (rng.nextInt(3) == 0) {
 						play("entity.generic.splash", 1.3f, 0.22f);
 					}
@@ -1688,12 +1803,10 @@ public final class PetController {
 					rinseT -= dt;
 					foam = Math.max(0f, rinseT / 1.6f);
 					if (rinseT <= 0f) {
-						setState(State.SHAKE);
-						play(data.petType().soundHappy, 1.1f, 0.6f);
+						startPoolOut(true);
 					}
 				} else if (stateTime > 180f) {
-					bathMode = false;
-					setState(State.IDLE);
+					startPoolOut(false);
 				}
 				break;
 			}
@@ -2088,26 +2201,6 @@ public final class PetController {
 		int x0 = Math.round(bedCenter()) - BED_W * cell / 2;
 		int y0 = gy - BED_H * cell;
 
-		if (data.bedStyle == 1) {
-			// płotek kojca za posłaniem: słupki i dwie poprzeczki
-			int bw = BED_W * cell;
-			int ph = (BED_H + 4) * cell;
-			int post = Math.max(3, cell * 2);
-			int top = gy - ph;
-			int wood = 0xFF8B5A2B;
-			int woodDark = 0xFF5B3A1A;
-			int woodLight = 0xFFA8733A;
-			g.fill(x0, top + 2, x0 + bw, top + 2 + post, wood);
-			g.fill(x0, top + 1 + post, x0 + bw, top + 2 + post, woodDark);
-			int midY = top + ph / 2;
-			g.fill(x0, midY, x0 + bw, midY + post, wood);
-			g.fill(x0, midY + post - 1, x0 + bw, midY + post, woodDark);
-			for (int i = 0; i < 4; i++) {
-				int sx = x0 + (bw - post) * i / 3;
-				g.fill(sx, top, sx + post, gy, woodLight);
-				g.fill(sx + post - 1, top, sx + post, gy, woodDark);
-			}
-		}
 		drawBedSprite(g, BED_BACK, x0, y0, cell, bedColor());
 	}
 
@@ -2156,30 +2249,45 @@ public final class PetController {
 		Font f = Minecraft.getInstance().font;
 		for (int i = 0; i < 3; i++) {
 			int cc = Math.round(cupCenter(i));
-			int lift = Math.round(cupLift[i] * 30f);
-			boolean showTreat = i == cupTreat && cupsPhase != 0 && cupUp[i];
-			if (showTreat) {
-				// smakołyk: kość pod kubkiem
-				g.fill(cc - 7, gy - 5, cc + 7, gy - 1, 0xFF3A2410);
-				g.fill(cc - 6, gy - 5, cc + 6, gy - 2, 0xFFF1E6C8);
-				g.fill(cc - 8, gy - 7, cc - 5, gy - 2, 0xFFF1E6C8);
-				g.fill(cc + 5, gy - 7, cc + 8, gy - 2, 0xFFF1E6C8);
+			int lift = Math.round(cupLift[i] * 15f);
+			if (i == cupTreat && cupsPhase != 0) {
+				int by = gy - 7;
+				boolean show = cupUp[i];
+				if (cupsPhase == 1) {
+					// jagoda spada z góry (od 0,15 s do 0,75 s), potem leży pod kubkiem
+					float e = 1.9f - cupsTimer;
+					float f = Math.max(0f, Math.min(1f, (e - 0.15f) / 0.6f));
+					by = gy - 7 - Math.round((1f - f * f) * 34f);
+					show = e >= 0.1f && e < 1.2f;
+				}
+				if (show) {
+					drawBerry(g, cc - 3, by);
+				}
 			}
-			int top = gy - lift - 28;
-			for (int r = 0; r < 28; r++) {
-				int half = 9 + Math.round(3f * r / 27f);
-				int col = r < 3 ? shade(cols[i], 0.25f) : r >= 25 ? mix(cols[i], 0.35f) : cols[i];
+			int top = gy - lift - 14;
+			for (int r = 0; r < 14; r++) {
+				int half = 4 + Math.round(2f * r / 13f);
+				int col = r < 2 ? shade(cols[i], 0.25f) : r >= 12 ? mix(cols[i], 0.35f) : cols[i];
 				g.fill(cc - half - 1, top + r, cc + half + 1, top + r + 1, shade(cols[i], 0.4f));
 				g.fill(cc - half, top + r, cc + half, top + r + 1, col);
-				if (r >= 3 && r < 25) {
-					g.fill(cc - half + 2, top + r, cc - half + 4, top + r + 1, mix(cols[i], 0.25f));
+				if (r >= 2 && r < 12) {
+					g.fill(cc - half + 1, top + r, cc - half + 2, top + r + 1, mix(cols[i], 0.25f));
 				}
 			}
 			if (cupsPhase == 0 && lift < 2) {
 				String q = "?";
-				g.drawString(f, q, cc - f.width(q) / 2, top - 11, 0xFFFFFF55);
+				g.drawString(f, q, cc - f.width(q) / 2, top - 10, 0xFFFFFF55);
 			}
 		}
+	}
+
+	/** Jagoda (smaczek): czerwona kulka z odblaskiem i zielonym listkiem, 6x6 px. */
+	private static void drawBerry(GuiGraphics g, int x0, int y0) {
+		g.fill(x0 + 1, y0, x0 + 5, y0 + 6, 0xFF5A0E18);
+		g.fill(x0, y0 + 1, x0 + 6, y0 + 5, 0xFF5A0E18);
+		g.fill(x0 + 1, y0 + 1, x0 + 5, y0 + 5, 0xFFD8283C);
+		g.fill(x0 + 1, y0 + 1, x0 + 2, y0 + 2, 0xFFFF8A96);
+		g.fill(x0 + 2, y0 - 2, x0 + 4, y0, 0xFF3FA040);
 	}
 
 	private void drawLaser(GuiGraphics g) {
@@ -2264,17 +2372,17 @@ public final class PetController {
 		float sitUp;
 		float sitBack;
 		if (t == PetType.FOX) {
-			sitUp = 0.14f;
-			sitBack = 0.07f;
+			sitUp = 0.26f;
+			sitBack = 0.09f;
 		} else if (t == PetType.WOLF) {
-			sitUp = 0.10f;
-			sitBack = 0.06f;
+			sitUp = 0.18f;
+			sitBack = 0.07f;
 		} else if (t == PetType.CAT || t == PetType.OCELOT) {
-			sitUp = 0.08f;
-			sitBack = 0.05f;
+			sitUp = 0.19f;
+			sitBack = 0.06f;
 		} else if (t == PetType.RABBIT) {
-			sitUp = 0.06f;
-			sitBack = 0.03f;
+			sitUp = 0.12f;
+			sitBack = 0.04f;
 		} else {
 			sitUp = -0.04f;
 			sitBack = 0f;
@@ -2321,7 +2429,8 @@ public final class PetController {
 			box(g, bxc - u, byc - u, bxc + u, byc + u, shade(bc, 0.7f));
 		}
 		// słuchawki
-		int hb = cy - Math.round(hw * 0.46f);
+		// czapka dodatkowo unosi się z głową, gdy zwierzak siedzi
+		int hb = cy - Math.round(hw * 0.46f) - (sitUp > 0f ? Math.round(sitBlend * 0.06f * px) : 0);
 		if (d.phones >= 0) {
 			int pc = dye(d.phones);
 			int gray = 0xFF55585C;
@@ -2355,6 +2464,20 @@ public final class PetController {
 					g.fill(ex - u, ey - u, ex, ey, 0xFFF9FFFE);
 				}
 				g.fill(cx - off + 2 * u, ey, cx + off - 2 * u, ey + u, 0xFF1D1D21);
+			}
+			// zauszniki: ramiona sięgają od oprawki do uszu i zahaczają się za nimi
+			int armCol = d.glasses == 3 ? 0xFFF38BAA : 0xFF1D1D21;
+			int inner = d.glasses == 2 ? Math.round(half * 0.85f) : off + 2 * u;
+			int outer = half + u;
+			if (outer > inner) {
+				for (int k = -1; k <= 1; k += 2) {
+					int xa = cx + k * inner;
+					int xb = cx + k * outer;
+					g.fill(Math.min(xa, xb), ey, Math.max(xa, xb), ey + u, armCol);
+					int hx = k > 0 ? xb : xb - u;
+					g.fill(hx, ey, hx + u, ey + 3 * u, armCol);
+					g.fill(hx, ey + 2 * u, hx + u, ey + 3 * u, shade(armCol, 0.7f));
+				}
 			}
 		}
 		// czapka
@@ -2442,7 +2565,7 @@ public final class PetController {
 				: pt == PetType.AXOLOTL ? 0.04f : pt == PetType.PIG || pt == PetType.OCELOT ? 0.02f : 0f;
 			hop = -(float) Math.abs(Math.sin(System.nanoTime() / (running ? 8.0e7 : 1.2e8))) * amp * px;
 		}
-		float feet = y - liftCur + hop;
+		float feet = y - liftCur + hop - jumpLift;
 		float cy = feet - bbH * px / 2f;
 		lastFeet = feet;
 		lastBbH = bbH;

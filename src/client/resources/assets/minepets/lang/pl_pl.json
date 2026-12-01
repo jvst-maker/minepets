@@ -40,9 +40,6 @@
 	"minepets.button.fetch.on": "Aport: TAK",
 	"minepets.setting.bed": "Posłanie: %s",
 	"minepets.setting.bedcolor": "Kolor: %s",
-	"minepets.setting.bedstyle": "Styl: %s",
-	"minepets.style.bed": "Posłanie",
-	"minepets.style.pen": "Kojec",
 	"minepets.color.green": "Zielony",
 	"minepets.color.yellow": "Żółty",
 	"minepets.color.blue": "Niebieski",
@@ -170,5 +167,7 @@
 	"minepets.state.cups": "Węszy przy kubku...",
 	"minepets.say.cups.pick": "Kliknij kubek, pod którym schowasz smakołyk!",
 	"minepets.say.cups.miss": "%s: Tu nic nie ma...",
-	"minepets.say.cups.win": "%s znalazł smakołyk!"
+	"minepets.say.cups.win": "%s znalazł smakołyk!",
+	"minepets.state.pool_in": "Wskakuje do basenu!",
+	"minepets.state.pool_out": "Wyskakuje z basenu!"
 }

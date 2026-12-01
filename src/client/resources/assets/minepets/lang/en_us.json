@@ -40,9 +40,6 @@
 	"minepets.button.fetch.on": "Fetch: ON",
 	"minepets.setting.bed": "Bed: %s",
 	"minepets.setting.bedcolor": "Bed color: %s",
-	"minepets.setting.bedstyle": "Style: %s",
-	"minepets.style.bed": "Bed",
-	"minepets.style.pen": "Pen",
 	"minepets.color.green": "Green",
 	"minepets.color.yellow": "Yellow",
 	"minepets.color.blue": "Blue",
@@ -170,5 +167,7 @@
 	"minepets.state.cups": "Sniffing the cup...",
 	"minepets.say.cups.pick": "Click a cup to hide the treat!",
 	"minepets.say.cups.miss": "%s: Not here...",
-	"minepets.say.cups.win": "%s found the treat!"
+	"minepets.say.cups.win": "%s found the treat!",
+	"minepets.state.pool_in": "Jumping into the pool!",
+	"minepets.state.pool_out": "Jumping out!"
 }
