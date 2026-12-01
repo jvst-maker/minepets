@@ -522,6 +522,8 @@ public class PetScreen extends Screen {
 				return Items.CHICKEN_SPAWN_EGG;
 			case PIG:
 				return Items.PIG_SPAWN_EGG;
+			case HAMSTER:
+				return Items.PUMPKIN_SEEDS;
 			default:
 				return Items.AXOLOTL_SPAWN_EGG;
 		}

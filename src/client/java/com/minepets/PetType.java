@@ -80,6 +80,16 @@ public enum PetType {
 			new PetFood(() -> Items.BEETROOT, 20, 5, true),
 			new PetFood(() -> Items.APPLE, 15, 10, true)
 		)),
+	HAMSTER("hamster", "Chomik", () -> EntityType.RABBIT,
+		"entity.rabbit.ambient", "entity.rabbit.jump", "entity.rabbit.hurt", 1.5f,
+		List.of(
+			new PetFood(() -> Items.PUMPKIN_SEEDS, 20, 10, true),
+			new PetFood(() -> Items.WHEAT_SEEDS, 15, 10, true),
+			new PetFood(() -> Items.MELON_SEEDS, 20, 10, true),
+			new PetFood(() -> Items.CARROT, 25, 5, true),
+			new PetFood(() -> Items.MELON_SLICE, 20, 10, true),
+			new PetFood(() -> Items.SWEET_BERRIES, 20, 15, false)
+		)),
 	AXOLOTL("axolotl", "Aksolotl", () -> EntityType.AXOLOTL,
 		"entity.axolotl.idle_air", "entity.axolotl.splash", "entity.axolotl.hurt", 0.9f,
 		List.of(

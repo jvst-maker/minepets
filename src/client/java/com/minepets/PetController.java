@@ -2358,12 +2358,15 @@ public final class PetController {
 		} else if (t == PetType.AXOLOTL) {
 			headFrac = 0.60f;
 			headW = 0.45f;
+		} else if (t == PetType.HAMSTER) {
+			headFrac = 0.33f;
+			headW = 0.27f;
 		} else {
 			headFrac = 0.54f;
 			headW = 0.42f;
 		}
 		if (state == State.SLEEP) {
-			headFrac -= 0.22f;
+			headFrac -= t == PetType.HAMSTER ? 0.13f : 0.22f;
 		} else if (state == State.EAT || state == State.WHIMPER || state == State.CUPS) {
 			headFrac -= 0.12f;
 		}
@@ -2386,6 +2389,9 @@ public final class PetController {
 		} else if (t == PetType.CAT || t == PetType.OCELOT) {
 			sitUp = 0.19f;
 			sitBack = 0.06f;
+		} else if (t == PetType.HAMSTER) {
+			sitUp = 0.42f;
+			sitBack = 0.09f;
 		} else if (t == PetType.RABBIT) {
 			sitUp = 0.12f;
 			sitBack = 0.04f;
@@ -2398,7 +2404,8 @@ public final class PetController {
 		}
 		float hw = headW * px;
 		float backShift = state == State.SLEEP ? 0f : -dir * sitBack * px * sitBlend;
-		int cx = Math.round(x + dir * 0.10f * px + d.accDx * 2f + shake + backShift);
+		float headDx = t == PetType.HAMSTER ? 0.165f : 0.10f;
+		int cx = Math.round(x + dir * headDx * px + d.accDx * 2f + shake + backShift);
 		int cy = Math.round(feet - bbH * px * headFrac + d.accDy * 2f);
 		int u = Math.max(1, Math.round(px / 28f));
 		int half = Math.round(hw / 2f);
@@ -2519,6 +2526,49 @@ public final class PetController {
 		}
 	}
 
+	/** Chomik nie jest mobem z gry: rysuję go własnym pixel-artem (HamsterArt) zgodnie ze stanem. */
+	private void drawHamster(GuiGraphics g, float feet, float px, float shake) {
+		HamsterArt.Pose pose;
+		int eyes = HamsterArt.EYES_OPEN;
+		boolean yawn = state == State.YAWN;
+		boolean sad = state == State.WHIMPER || scared;
+		float dip = 0f;
+		switch (state) {
+			case SLEEP:
+				pose = HamsterArt.Pose.SLEEP;
+				break;
+			case BELLY:
+				pose = HamsterArt.Pose.BELLY;
+				break;
+			case SIT:
+			case PETTED:
+			case SHELTER:
+			case WHIMPER:
+			case BATH:
+				pose = HamsterArt.Pose.SIT;
+				break;
+			case EAT:
+			case BOWL:
+			case CUPS:
+				pose = HamsterArt.Pose.EAT;
+				dip = 1f;
+				break;
+			case HELD:
+			case FALL:
+				pose = HamsterArt.Pose.HELD;
+				break;
+			default:
+				pose = HamsterArt.Pose.STAND;
+				break;
+		}
+		if (state == State.PETTED || state == State.HAPPY || state == State.TRICK) {
+			eyes = HamsterArt.EYES_HAPPY;
+		} else if (state == State.SLEEP || yawn) {
+			eyes = HamsterArt.EYES_CLOSED;
+		}
+		HamsterArt.draw(g, x + shake, feet, px, dir, pose, moving, running, eyes, yawn, sad, dip, stateTime);
+	}
+
 	/** Pierwsza faza rysowania: sam zwierzak (model z gry) i jego ubranka. */
 	void renderBody(GuiGraphics g, boolean screenOpen, boolean backLayer) {
 		int w = g.guiWidth();
@@ -2619,7 +2669,11 @@ public final class PetController {
 		int y1 = Math.round(cy + halfH);
 		// ukryty zwierzak jest rysowany w warstwie ZA paskami, widoczny normalnie w warstwie przedniej
 		if (backLayer == hidden) {
-			InventoryScreen.renderEntityInInventoryFollowsMouse(g, x0, y0, x1, y1, Math.round(px), 0.0f, mx, my, e);
+			if (data.petType() == PetType.HAMSTER) {
+				drawHamster(g, feet, px, shake);
+			} else {
+				InventoryScreen.renderEntityInInventoryFollowsMouse(g, x0, y0, x1, y1, Math.round(px), 0.0f, mx, my, e);
+			}
 		}
 
 		hx0 = x - 0.6f * px;

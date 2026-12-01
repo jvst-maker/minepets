@@ -169,5 +169,6 @@
 	"minepets.say.cups.miss": "%s: Tu nic nie ma...",
 	"minepets.say.cups.win": "%s znalazł smakołyk!",
 	"minepets.state.pool_in": "Wskakuje do basenu!",
-	"minepets.state.pool_out": "Wyskakuje z basenu!"
+	"minepets.state.pool_out": "Wyskakuje z basenu!",
+	"entity.minecraft.hamster": "Chomik"
 }

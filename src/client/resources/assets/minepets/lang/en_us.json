@@ -169,5 +169,6 @@
 	"minepets.say.cups.miss": "%s: Not here...",
 	"minepets.say.cups.win": "%s found the treat!",
 	"minepets.state.pool_in": "Jumping into the pool!",
-	"minepets.state.pool_out": "Jumping out!"
+	"minepets.state.pool_out": "Jumping out!",
+	"entity.minecraft.hamster": "Hamster"
 }
