@@ -2256,8 +2256,8 @@ public final class PetController {
 				if (cupsPhase == 1) {
 					// jagoda spada z góry (od 0,15 s do 0,75 s), potem leży pod kubkiem
 					float e = 1.9f - cupsTimer;
-					float f = Math.max(0f, Math.min(1f, (e - 0.15f) / 0.6f));
-					by = gy - 7 - Math.round((1f - f * f) * 34f);
+					float fall = Math.max(0f, Math.min(1f, (e - 0.15f) / 0.6f));
+					by = gy - 7 - Math.round((1f - fall * fall) * 34f);
 					show = e >= 0.1f && e < 1.2f;
 				}
 				if (show) {

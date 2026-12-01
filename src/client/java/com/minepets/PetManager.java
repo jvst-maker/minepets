@@ -373,6 +373,19 @@ public final class PetManager {
 		return n;
 	}
 
+	private static int lerpColor(int a, int b, float t) {
+		int aa = (a >>> 24) & 255;
+		int ar = (a >>> 16) & 255;
+		int ag = (a >>> 8) & 255;
+		int ab = a & 255;
+		int ba = (b >>> 24) & 255;
+		int br = (b >>> 16) & 255;
+		int bg = (b >>> 8) & 255;
+		int bb = b & 255;
+		return ((int) (aa + (ba - aa) * t) << 24) | ((int) (ar + (br - ar) * t) << 16)
+			| ((int) (ag + (bg - ag) * t) << 8) | (int) (ab + (bb - ab) * t);
+	}
+
 	private static float ell(int xi, int half) {
 		float f = (xi + 0.5f) / half;
 		return (float) Math.sqrt(Math.max(0f, 1f - f * f));
