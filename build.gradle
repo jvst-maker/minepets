@@ -14,6 +14,8 @@ repositories {
 }
 
 loom {
+	accessWidenerPath = file("src/main/resources/minepets.accesswidener")
+
 	// Mod jest czysto kliencki, cały kod siedzi w src/client
 	splitEnvironmentSourceSets()
 
