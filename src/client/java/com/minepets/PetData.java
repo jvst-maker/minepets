@@ -44,6 +44,15 @@ public final class PetData {
 
 	/** doświadczenie więzi (zapisuje się zawsze, także gdy więź jest wyłączona) */
 	public float bondXp = 0f;
+	/** mała (baby) wersja zwierzaka, ustawiana osobno dla każdego zwierzaka */
+	public boolean baby = false;
+	/** numer wariantu (skina) w liście PetVariants.ids dla gatunku */
+	public int variant = 0;
+
+	/** doświadczenie więzi osobno dla każdego gatunku (id gatunku -> xp), wspólne, w pierwszym wpisie */
+	public java.util.Map<String, Float> speciesXp = new java.util.HashMap<>();
+	/** odblokowane gatunki poza startowymi (wilk, kot, lis) */
+	public java.util.List<String> unlocked = new java.util.ArrayList<>();
 
 	// --- ustawienia wspólne dla wszystkich zwierzaków (obowiązują wg pierwszego wpisu) ---
 	/** reakcje na świat: creeper, obrażenia, noc, deszcz */
@@ -89,6 +98,8 @@ public final class PetData {
 		reactions = m.reactions;
 		autoEat = m.autoEat;
 		bondEnabled = m.bondEnabled;
+		speciesXp = m.speciesXp;
+		unlocked = m.unlocked;
 		rainShelter = m.rainShelter;
 	}
 

@@ -341,6 +341,32 @@ public class PetScreen extends Screen {
 	}
 
 	/** Pasek poziomu więzi pod przyciskami karty "Więź". */
+	/** Postęp odblokowywania kolejnych gatunków (poziom 10 poprzedników). */
+	private void drawUnlockInfo(GuiGraphics g) {
+		int px = panelX();
+		int y = PANEL_Y + PANEL_H + 4 + 24 + 72 + 4;
+		PetType next = mgr.nextLocked();
+		if (!Bond.enabled()) {
+			g.drawString(this.font, Component.translatable("minepets.pets.bondoff").getString(), px + 6, y, 0xFFAAAAAA);
+			return;
+		}
+		if (next == null) {
+			g.drawString(this.font, Component.translatable("minepets.pets.all").getString(), px + 6, y, 0xFF8CF08C);
+			return;
+		}
+		g.drawString(this.font, Component.translatable("minepets.pets.next", next.displayName()).getString(),
+			px + 6, y, 0xFFFFE066);
+		StringBuilder sb = new StringBuilder();
+		for (PetType r : next.prerequisites()) {
+			if (sb.length() > 0) {
+				sb.append("   ");
+			}
+			sb.append(r.displayName().getString()).append(' ').append(mgr.speciesLevel(r)).append('/').append(Bond.MAX);
+		}
+		g.drawString(this.font, Component.translatable("minepets.pets.need", Bond.MAX).getString(), px + 6, y + 12, 0xFFE0E0A0);
+		g.drawString(this.font, sb.toString(), px + 6, y + 23, 0xFFFFFFFF);
+	}
+
 	private void drawBondInfo(GuiGraphics g) {
 		PetData d = pet.data;
 		int px = panelX();
@@ -354,6 +380,9 @@ public class PetScreen extends Screen {
 		float lo = Bond.xpFor(lvl);
 		float hi = Bond.xpFor(Math.min(Bond.MAX, lvl + 1));
 		float frac = lvl >= Bond.MAX ? 1f : (d.bondXp - lo) / Math.max(1f, hi - lo);
+		String pts = Component.translatable("minepets.bond.points", Math.round(d.bondXp),
+			lvl >= Bond.MAX ? "MAX" : String.valueOf(Math.round(hi))).getString();
+		g.drawString(this.font, pts, px + 150, y, 0xFFB8B8C8);
 		int bw = 200;
 		Ui.bar(g, px + 6, y + 12, bw, 6, frac, 0xFFFF8FC0, 0xFFC03070);
 		for (int l = lvl + 1; l <= Bond.MAX; l++) {
@@ -397,7 +426,7 @@ public class PetScreen extends Screen {
 
 		addRenderableWidget(Button.builder(typeLabel(), b -> {
 			PetType prev = d.petType();
-			d.type = prev.next().id;
+			d.type = prev.nextUnlocked().id;
 			pet.typeChanged(prev);
 			rebuildWidgets();
 		}).bounds(rx, y, colW, 20).build());
@@ -416,6 +445,28 @@ public class PetScreen extends Screen {
 			pet = mgr.selected();
 			rebuildWidgets();
 		}).bounds(rx, y, colW, 20).build());
+		y += 24;
+
+		Button babyBtn = Button.builder(toggleLabel("minepets.setting.baby", d.baby && d.petType().hasBaby()), b -> {
+			d.baby = !d.baby;
+			b.setMessage(toggleLabel("minepets.setting.baby", d.baby));
+		}).bounds(lx, y, colW, 20).build();
+		babyBtn.active = d.petType().hasBaby();
+		addRenderableWidget(babyBtn);
+
+		Button varBtn = Button.builder(variantLabel(), b -> {
+			d.variant = (d.variant + 1) % PetVariants.ids(d.petType()).length;
+			pet.refreshEntity();
+			b.setMessage(variantLabel());
+		}).bounds(rx, y, colW, 20).build();
+		varBtn.active = PetVariants.has(d.petType());
+		addRenderableWidget(varBtn);
+	}
+
+	private Component variantLabel() {
+		PetType t = pet.data.petType();
+		return Component.translatable("minepets.setting.variant",
+			Component.translatable("minepets.variant." + t.id + "." + PetVariants.id(t, pet.data.variant)));
 	}
 
 	private Component typeLabel() {
@@ -486,6 +537,9 @@ public class PetScreen extends Screen {
 		drawIcons(g);
 		if (settingsOpen && settingsPage == 3) {
 			drawBondInfo(g);
+		}
+		if (settingsOpen && settingsPage == 2) {
+			drawUnlockInfo(g);
 		}
 		if (feedOpen) {
 			drawFeedTray(g, mouseX, mouseY);
@@ -563,8 +617,8 @@ public class PetScreen extends Screen {
 	}
 
 	private int settingsHeight() {
-		int[] rows = {5, 1, 2, 2};
-		return 32 + rows[Math.max(0, Math.min(3, settingsPage))] * 24 + (settingsPage == 3 ? 52 : 0);
+		int[] rows = {5, 1, 3, 2};
+		return 32 + rows[Math.max(0, Math.min(3, settingsPage))] * 24 + (settingsPage == 3 ? 52 : 0) + (settingsPage == 2 ? 36 : 0);
 	}
 
 	private void drawSettingsBg(GuiGraphics g) {

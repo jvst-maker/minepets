@@ -56,6 +56,7 @@ public final class PetManager {
 				pets.add(new PetController(extra, pets.size()));
 			}
 		}
+		grandfather();
 	}
 
 	// ------------------------------------------------------------------
@@ -150,8 +151,11 @@ public final class PetManager {
 		while (pets.size() < n) {
 			PetData d = new PetData();
 			PetType[] all = PetType.values();
-			PetType pick = all[pets.size() % all.length];
+			PetType pick = PetType.WOLF;
 			for (PetType t : all) {
+				if (!unlocked(t)) {
+					continue;
+				}
 				boolean used = false;
 				for (PetController p : pets) {
 					if (p.data.petType() == t) {
@@ -165,6 +169,7 @@ public final class PetManager {
 			}
 			d.type = pick.id;
 			d.name = pick.defaultName;
+			d.bondXp = main.speciesXp.getOrDefault(pick.id, 0f);
 			d.extras = null;
 			d.copySharedFrom(main);
 			pets.add(new PetController(d, pets.size()));
@@ -173,6 +178,96 @@ public final class PetManager {
 			pets.remove(pets.size() - 1);
 		}
 		selected = Math.min(selected, pets.size() - 1);
+	}
+
+	// ------------------------------------------------------------------
+	//  Odblokowywanie gatunków poziomami więzi
+	// ------------------------------------------------------------------
+
+	/** Najwyższy xp więzi tego gatunku (zapamiętany + aktualnie trzymany przez zwierzaki). */
+	public float speciesXp(PetType t) {
+		Float saved = main.speciesXp.get(t.id);
+		float best = saved == null ? 0f : saved;
+		for (PetController p : pets) {
+			if (p.data.petType() == t) {
+				best = Math.max(best, p.data.bondXp);
+			}
+		}
+		return best;
+	}
+
+	public int speciesLevel(PetType t) {
+		return Bond.level(speciesXp(t));
+	}
+
+	/** Gdy więź jest wyłączona, wszystko jest odblokowane. */
+	public boolean unlocked(PetType t) {
+		return t.starter() || !main.bondEnabled || main.unlocked.contains(t.id);
+	}
+
+	/** Czy spełniono wymagania (poziom 10 wszystkich poprzedników). */
+	private boolean requirementsMet(PetType t) {
+		for (PetType p : t.prerequisites()) {
+			if (speciesLevel(p) < Bond.MAX) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Następny zablokowany gatunek w kolejności (null, gdy wszystko odblokowane). */
+	public PetType nextLocked() {
+		for (PetType t : PetType.CHAIN) {
+			if (!unlocked(t)) {
+				return t;
+			}
+		}
+		return null;
+	}
+
+	/** Sprawdza, czy coś się odblokowało. Zwraca nowo odblokowany gatunek albo null. */
+	public PetType checkUnlocks() {
+		PetType got = null;
+		for (PetType t : PetType.CHAIN) {
+			if (!main.unlocked.contains(t.id)) {
+				if (requirementsMet(t)) {
+					main.unlocked.add(t.id);
+					got = t;
+				} else {
+					break;
+				}
+			}
+		}
+		if (got != null) {
+			save();
+		}
+		return got;
+	}
+
+	/** Zapisuje xp gatunku (przy zmianie gatunku zwierzaka i po zdobyciu xp). */
+	public void rememberXp(PetData d) {
+		float old = main.speciesXp.getOrDefault(d.petType().id, 0f);
+		if (d.bondXp > old) {
+			main.speciesXp.put(d.petType().id, d.bondXp);
+		}
+	}
+
+	/** Zapisane z poprzednich wersji: gatunki w użyciu zostają odblokowane (razem z poprzednikami). */
+	private void grandfather() {
+		for (PetController p : pets) {
+			PetType t = p.data.petType();
+			rememberXp(p.data);
+			for (int i = 0; i < PetType.CHAIN.length; i++) {
+				if (PetType.CHAIN[i] == t) {
+					for (int j = 0; j <= i; j++) {
+						if (!main.unlocked.contains(PetType.CHAIN[j].id)) {
+							main.unlocked.add(PetType.CHAIN[j].id);
+						}
+					}
+				}
+			}
+		}
+		checkUnlocks();
 	}
 
 	public void toggleVisible() {

@@ -17,10 +17,18 @@ final class HamsterArt {
 	static final int EYES_CLOSED = 1;
 	static final int EYES_HAPPY = 2;
 
-	private static final int FUR = 0xFFE5A64E;
-	private static final int FUR_L = 0xFFF2C068;
-	private static final int FUR_D = 0xFFC98A34;
-	private static final int CREAM = 0xFFFFF0D6;
+	/** palety sierści: {sierść, jasna, ciemna, kremowy brzuch} */
+	private static final int[][] PALETTES = {
+		{0xFFE5A64E, 0xFFF2C068, 0xFFC98A34, 0xFFFFF0D6},
+		{0xFFF0E8DA, 0xFFFFFAF0, 0xFFD2C8B4, 0xFFFFFFFF},
+		{0xFFA9A9B0, 0xFFC4C4CA, 0xFF86868E, 0xFFEDEDF0},
+		{0xFF8A5A33, 0xFFA2703F, 0xFF6B4223, 0xFFE8D2B0},
+		{0xFF3A3A40, 0xFF52525A, 0xFF26262B, 0xFFD8D8DC},
+	};
+	private int fur = PALETTES[0][0];
+	private int furL = PALETTES[0][1];
+	private int furD = PALETTES[0][2];
+	private int cream = PALETTES[0][3];
 	private static final int PINK = 0xFFF2A4B6;
 	private static final int PINK_D = 0xFFD9809A;
 	private static final int EYE = 0xFF0C0C10;
@@ -171,7 +179,7 @@ final class HamsterArt {
 					if (key != runKey) {
 						int c0 = base;
 						if (vUp && b.belly > 0 && ib < b.belly) {
-							c0 = CREAM;
+							c0 = cream;
 						}
 						if (b.flat) {
 							col = c0;
@@ -234,8 +242,13 @@ final class HamsterArt {
 	// ------------------------------------------------------------------ API
 
 	static void draw(GuiGraphics g, float cx, float feet, float px, int dir, Pose pose, boolean moving,
-			boolean running, int eyes, boolean yawn, boolean sad, float dip, float stateTime) {
+			boolean running, int eyes, boolean yawn, boolean sad, float dip, float stateTime, int variant) {
 		HamsterArt a = new HamsterArt(g, cx, feet, px * 0.040f, dir);
+		int[] pal = PALETTES[Math.floorMod(variant, PALETTES.length)];
+		a.fur = pal[0];
+		a.furL = pal[1];
+		a.furD = pal[2];
+		a.cream = pal[3];
 		double t = System.nanoTime() / 1.0e9;
 		if (eyes == EYES_OPEN && ((t % 4.0) > 3.85)) {
 			eyes = EYES_CLOSED;
@@ -278,9 +291,9 @@ final class HamsterArt {
 			float z0 = sgn < 0 ? -3.9f : 1.7f;
 			float z1 = z0 + 2.2f;
 			if (sad) {
-				part(x, y + hbY - 1.0f, z0, x + 2.2f, y + hbY + 0.9f, z1, FUR_D);
+				part(x, y + hbY - 1.0f, z0, x + 2.2f, y + hbY + 0.9f, z1, furD);
 			} else {
-				Box e = part(x, y + hbY, z0, x + 2.2f, y + hbY + 2.6f, z1, sgn < 0 ? FUR_D : FUR);
+				Box e = part(x, y + hbY, z0, x + 2.2f, y + hbY + 2.6f, z1, sgn < 0 ? furD : fur);
 				e.bias = 0.4f;
 				Box in = part(x + 2.2f, y + hbY, z0 + 0.4f, x + 2.4f, y + hbY + 1.8f, z1 - 0.4f, PINK);
 				in.bias = 0.5f;
@@ -319,19 +332,19 @@ final class HamsterArt {
 		part(4.2f + s1, l1, 1.6f, 6.8f + s1, 1.5f + l1, 3.8f, PINK);
 
 		// tułów: sierść, jasny grzbiet, kremowy brzuch
-		box(-7f, 1.5f + bob, -4f, 3f, 8f + bob, 4f, FUR, FUR_L, 0, 3);
+		box(-7f, 1.5f + bob, -4f, 3f, 8f + bob, 4f, fur, furL, 0, 3);
 		// ogonek
 		part(-8.2f, 3f + bob, -0.8f, -7f, 4.6f + bob, 0.8f, PINK);
 
 		// głowa: większa kostka z przodu
 		float hb = bob + hd;
-		Box head = box(2f, 1.5f + hb, -4.5f, 10f, 9.5f + hb, 4.5f, FUR, FUR_L, 0, 2);
+		Box head = box(2f, 1.5f + hb, -4.5f, 10f, 9.5f + hb, 4.5f, fur, furL, 0, 2);
 		head.bias = 0.3f;
 		if (pose == Pose.EAT) {
 			float puff = chew * 0.7f;
-			Box cl = part(4f, 2f + hb, -5.3f - puff, 8f, 5f + hb, -4.5f, FUR_L);
+			Box cl = part(4f, 2f + hb, -5.3f - puff, 8f, 5f + hb, -4.5f, furL);
 			cl.bias = 0.6f;
-			Box cr = part(4f, 2f + hb, 4.5f, 8f, 5f + hb, 5.3f + puff, FUR_L);
+			Box cr = part(4f, 2f + hb, 4.5f, 8f, 5f + hb, 5.3f + puff, furL);
 			cr.bias = 0.6f;
 		}
 		earPair(4f, 9.5f, hb, sad);
@@ -354,7 +367,7 @@ final class HamsterArt {
 		part(0f, 0f, -3.4f, 4.2f, 1.2f, -0.6f, PINK_D);
 		part(0f, 0f, 0.6f, 4.2f, 1.2f, 3.4f, PINK);
 		// tułów (brzuch kremowy z przodu)
-		box(-2.5f, 1.2f, -3f, 2.5f, 7f + bob, 3f, FUR, FUR_L, CREAM, 0);
+		box(-2.5f, 1.2f, -3f, 2.5f, 7f + bob, 3f, fur, furL, cream, 0);
 		// przednie łapki złożone na piersi
 		Box pl = part(2.5f, 3.2f, -2.6f, 3.2f, 5f + bob, -0.4f, PINK_D);
 		pl.bias = 0.3f;
@@ -363,7 +376,7 @@ final class HamsterArt {
 		part(-3.6f, 1.5f, -0.7f, -2.5f, 3f, 0.7f, PINK);
 		// głowa na tułowiu
 		float hb = 6.2f + bob;
-		Box head = box(-2.2f, hb, -3.8f, 5.2f, hb + 6.6f, 3.8f, FUR, FUR_L, 0, 2);
+		Box head = box(-2.2f, hb, -3.8f, 5.2f, hb + 6.6f, 3.8f, fur, furL, 0, 2);
 		head.bias = 0.3f;
 		earPair(0f, hb + 6.6f, 0f, sad);
 		eyePair(5.2f, hb + 2.7f - (sad ? 0.6f : 0f), 2.4f, eyes);
@@ -378,15 +391,15 @@ final class HamsterArt {
 
 	private void sleep(double t) {
 		float br = (float) Math.sin(t * 1.8) * 0.3f;
-		box(-6f, 0f, -4f, 4f, 5f + br, 4f, FUR, FUR_L, 0, 2);
+		box(-6f, 0f, -4f, 4f, 5f + br, 4f, fur, furL, 0, 2);
 		part(-7f, 1.4f, -0.7f, -6f, 2.8f, 0.7f, PINK);
 		part(0f, 0f, 3.9f, 2.4f, 1f, 4.7f, PINK);
-		Box head = box(2.5f, 0f, -3.5f, 9.5f, 4.8f + br * 0.5f, 3.5f, FUR, FUR_L, 0, 2);
+		Box head = box(2.5f, 0f, -3.5f, 9.5f, 4.8f + br * 0.5f, 3.5f, fur, furL, 0, 2);
 		head.bias = 0.3f;
 		// uszy płasko
-		Box el = part(3.2f, 4.8f + br * 0.5f, -3.2f, 5.2f, 5.7f + br * 0.5f, -1.2f, FUR_D);
+		Box el = part(3.2f, 4.8f + br * 0.5f, -3.2f, 5.2f, 5.7f + br * 0.5f, -1.2f, furD);
 		el.bias = 0.4f;
-		Box er = part(3.2f, 4.8f + br * 0.5f, 1.2f, 5.2f, 5.7f + br * 0.5f, 3.2f, FUR);
+		Box er = part(3.2f, 4.8f + br * 0.5f, 1.2f, 5.2f, 5.7f + br * 0.5f, 3.2f, fur);
 		er.bias = 0.4f;
 		eyePair(9.5f, 2.2f, 2.3f, EYES_CLOSED);
 		decal(9.5f, 1.2f, -0.8f, 10.1f, 2.6f, 0.8f, PINK);
@@ -396,7 +409,7 @@ final class HamsterArt {
 
 	private void belly(double t, int eyes) {
 		// grzbiet na ziemi, kremowy brzuch do góry
-		box(-7f, 0f, -4f, 3f, 6f, 4f, FUR, CREAM, 0, 0);
+		box(-7f, 0f, -4f, 3f, 6f, 4f, fur, cream, 0, 0);
 		part(-8.2f, 1.6f, -0.8f, -7f, 3.2f, 0.8f, PINK);
 		// cztery łapki w górze machają
 		for (int i = 0; i < 4; i++) {
@@ -407,10 +420,10 @@ final class HamsterArt {
 			leg.bias = 0.2f;
 		}
 		// głowa
-		Box head = box(3f, 0f, -3.8f, 10.5f, 7f, 3.8f, FUR, FUR_L, 0, 2);
+		Box head = box(3f, 0f, -3.8f, 10.5f, 7f, 3.8f, fur, furL, 0, 2);
 		head.bias = 0.3f;
-		part(3.6f, 7f, -3.5f, 5.6f, 8f, -1.5f, FUR_D).bias = 0.4f;
-		part(3.6f, 7f, 1.5f, 5.6f, 8f, 3.5f, FUR).bias = 0.4f;
+		part(3.6f, 7f, -3.5f, 5.6f, 8f, -1.5f, furD).bias = 0.4f;
+		part(3.6f, 7f, 1.5f, 5.6f, 8f, 3.5f, fur).bias = 0.4f;
 		eyePair(10.5f, 3.2f, 2.4f, eyes == EYES_OPEN ? EYES_HAPPY : eyes);
 		decal(10.5f, 1.6f, -0.9f, 11.2f, 3.2f, 0.9f, PINK);
 	}

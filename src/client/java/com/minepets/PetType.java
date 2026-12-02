@@ -139,6 +139,47 @@ public enum PetType {
 		return Component.translatable("entity.minecraft." + id);
 	}
 
+	/** Czy gatunek ma w grze małą wersję (papuga i chomik nie mają). */
+	public boolean hasBaby() {
+		return this != PARROT && this != HAMSTER;
+	}
+
+	/** Gatunki startowe: dostępne od początku. */
+	public boolean starter() {
+		return this == WOLF || this == CAT || this == FOX;
+	}
+
+	/** Kolejność odblokowywania pozostałych gatunków. */
+	public static final PetType[] CHAIN = {PARROT, OCELOT, RABBIT, CHICKEN, PIG, HAMSTER, AXOLOTL};
+
+	/** Gatunki, które trzeba mieć na poziomie 10, żeby odblokować ten (dla pierwszego: wilk, kot i lis). */
+	public PetType[] prerequisites() {
+		if (starter()) {
+			return new PetType[0];
+		}
+		if (this == PARROT) {
+			return new PetType[] {WOLF, CAT, FOX};
+		}
+		for (int i = 1; i < CHAIN.length; i++) {
+			if (CHAIN[i] == this) {
+				return new PetType[] {CHAIN[i - 1]};
+			}
+		}
+		return new PetType[0];
+	}
+
+	/** Następny gatunek, który jest odblokowany (pomija zablokowane). */
+	public PetType nextUnlocked() {
+		PetType[] all = values();
+		for (int i = 1; i <= all.length; i++) {
+			PetType t = all[(ordinal() + i) % all.length];
+			if (PetManager.get().unlocked(t)) {
+				return t;
+			}
+		}
+		return this;
+	}
+
 	public PetType next() {
 		PetType[] all = values();
 		return all[(ordinal() + 1) % all.length];

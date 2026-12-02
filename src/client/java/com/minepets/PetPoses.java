@@ -1,6 +1,7 @@
 package com.minepets;
 
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.feline.Cat;
@@ -13,6 +14,13 @@ import net.minecraft.world.entity.animal.fox.Fox;
  */
 final class PetPoses {
 	private PetPoses() {
+	}
+
+	/** Mała wersja moba (młode wilka, kota, lisa itd.). */
+	static void setBaby(LivingEntity e, boolean baby) {
+		if (e instanceof AgeableMob a && a.isBaby() != baby) {
+			a.setBaby(baby);
+		}
 	}
 
 	static void apply(LivingEntity e, boolean sit, boolean sleep) {

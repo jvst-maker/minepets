@@ -54,6 +54,12 @@ public final class PetController {
 	private float x = -1f;
 	private float y;
 	private float vy;
+	private float vx;
+	private float hvx;
+	private float hvy;
+	private long lastHoldNanos;
+	private float fallMinY;
+	private int bounces;
 	private float targetX;
 	private int dir = 1;
 	private boolean moving;
@@ -195,6 +201,8 @@ public final class PetController {
 		float vy;
 		float life;
 		boolean heart;
+		/** tekst unoszący się nad zwierzakiem (np. zdobyte punkty) */
+		String text;
 		/** niezerowy = okruszek jedzenia w tym kolorze (ARGB) */
 		int color;
 		/** przyspieszenie w dół dla cząsteczek kolorowych (ujemne = unoszą się, np. bąbelki) */
@@ -412,7 +420,7 @@ public final class PetController {
 
 	private void found() {
 		boolean wasScared = scared;
-		addBond(6f);
+		addBond("found", 6f);
 		scared = false;
 		scaredT = 0f;
 		hideMode = false;
@@ -597,7 +605,7 @@ public final class PetController {
 		}
 		wake();
 		data.happiness = Math.min(100f, data.happiness + 1f);
-		addBond(0.5f);
+		addBond("poke", 0.1f);
 		countRub();
 		petReaction();
 	}
@@ -610,7 +618,7 @@ public final class PetController {
 		}
 		wake();
 		data.happiness = Math.min(100f, data.happiness + 2.5f);
-		addBond(1f);
+		addBond("stroke", 0.15f);
 		countRub();
 		petReaction();
 		spawnHeart();
@@ -663,7 +671,7 @@ public final class PetController {
 		data.hunger = Math.min(100f, data.hunger + food.nutrition());
 		data.happiness = Math.min(100f, data.happiness + food.joy() + (food.favorite() ? 8 : 0));
 		eatingItem = food.stack();
-		addBond(food.favorite() ? 5f : 3f);
+		addBond("feed", food.favorite() ? 7f : 4f);
 		eatSounds = 0;
 		setState(State.EAT);
 		return true;
@@ -677,6 +685,9 @@ public final class PetController {
 		wake();
 		heldDx = (float) (x - mx);
 		heldDy = (float) (y - my);
+		hvx = 0f;
+		hvy = 0f;
+		lastHoldNanos = 0L;
 		setState(State.HELD);
 		play(data.petType().soundHungry, 1.3f, 0.4f);
 	}
@@ -685,8 +696,18 @@ public final class PetController {
 		if (state != State.HELD) {
 			return;
 		}
+		float ox = x;
+		float oy = y;
 		x = (float) (mx + heldDx);
 		y = (float) (my + heldDy);
+		// prędkość ręki (wygładzona): z niej bierze się rzut po puszczeniu
+		long now = System.nanoTime();
+		if (lastHoldNanos != 0L) {
+			float dts = Math.max(0.004f, (now - lastHoldNanos) / 1.0e9f);
+			hvx += ((x - ox) / dts - hvx) * 0.45f;
+			hvy += ((y - oy) / dts - hvy) * 0.45f;
+		}
+		lastHoldNanos = now;
 		float dx = (float) mx - x;
 		if (Math.abs(dx) > 2f) {
 			dir = dx > 0 ? 1 : -1;
@@ -695,16 +716,17 @@ public final class PetController {
 
 	public void release() {
 		if (state == State.HELD) {
-			vy = 0f;
+			// rzut: zwierzak leci dalej z prędkością ręki (jeśli ręka stała dłużej niż chwilę, tylko spada)
+			boolean fresh = lastHoldNanos != 0L && (System.nanoTime() - lastHoldNanos) < 120_000_000L;
+			vx = fresh ? Math.max(-1100f, Math.min(1100f, hvx)) : 0f;
+			vy = fresh ? Math.max(-1100f, Math.min(1100f, hvy)) : 0f;
+			bounces = 0;
+			fallMinY = y;
+			if (Math.abs(vx) > 60f) {
+				dir = vx > 0f ? 1 : -1;
+			}
 			// upuszczony powyżej połowy ekranu: po upadku dostanie obrażeń (0,5 serca, z samej góry 1 serce)
 			fallDmg = 0f;
-			if (lastH > 0) {
-				if (y < lastH * 0.25f) {
-					fallDmg = 20f;
-				} else if (y < lastH * 0.5f) {
-					fallDmg = 10f;
-				}
-			}
 			setState(State.FALL);
 		}
 	}
@@ -724,10 +746,23 @@ public final class PetController {
 		ballRelease();
 	}
 
+	/** Przebudowuje model po zmianie wariantu. */
+	public void refreshEntity() {
+		entity = null;
+	}
+
 	public void typeChanged(PetType previous) {
 		if (data.name == null || data.name.isBlank() || data.name.equals(previous.defaultName)) {
 			data.name = data.petType().defaultName;
 		}
+		if (!data.petType().hasBaby()) {
+			data.baby = false;
+		}
+		data.variant = 0;
+		// każdy gatunek ma własny poziom więzi: zapisz stary, wczytaj nowy
+		PetData m = PetManager.get().main();
+		m.speciesXp.put(previous.id, Math.max(m.speciesXp.getOrDefault(previous.id, 0f), data.bondXp));
+		data.bondXp = m.speciesXp.getOrDefault(data.petType().id, 0f);
 		entity = null;
 	}
 
@@ -1009,7 +1044,7 @@ public final class PetController {
 			rinseT = 1.6f;
 			data.clean = 100f;
 			data.happiness = Math.min(100f, data.happiness + 12f);
-			addBond(5f);
+			addBond("wash", 12f);
 			say(Component.translatable("minepets.say.washed", data.name), 3.5f);
 			for (int i = 0; i < 3; i++) {
 				spawnHeart();
@@ -1066,14 +1101,52 @@ public final class PetController {
 	}
 
 	/** Dodaje doświadczenie więzi (tylko gdy system jest włączony) i ogłasza nowy poziom. */
-	void addBond(float xp) {
+	/** zmęczenie aktywności: im częściej ta sama czynność, tym mniej punktów (odnawia się z czasem) */
+	private final java.util.HashMap<String, float[]> fatigue = new java.util.HashMap<>();
+
+	/**
+	 * Punkty więzi za aktywność. Powtarzanie tej samej czynności daje coraz mniej
+	 * (mnożnik 1 / (1 + 0,5 * zmęczenie), zmęczenie spada o 1 na 90 s), więc nie da się
+	 * wbić poziomów samym klikaniem.
+	 */
+	void addBond(String kind, float base) {
 		if (!Bond.enabled()) {
 			return;
 		}
+		float now = System.nanoTime() / 1.0e9f;
+		float[] f = fatigue.computeIfAbsent(kind, k -> new float[] {0f, now});
+		f[0] = Math.max(0f, f[0] - (now - f[1]) / 90f);
+		f[1] = now;
+		float xp = base / (1f + 0.5f * f[0]);
+		f[0] += 1f;
+		if (xp >= 1f) {
+			Particle tp = new Particle();
+			tp.x = x;
+			tp.y = Math.max(0f, hy0 - 4f);
+			tp.vx = 0f;
+			tp.vy = -18f;
+			tp.life = 1.2f;
+			tp.grav = 0f;
+			tp.text = "+" + Math.round(xp);
+			particles.add(tp);
+		}
+		addBondRaw(xp);
+	}
+
+	private void addBondRaw(float xp) {
 		int before = Bond.levelOf(data);
 		data.bondXp += xp;
 		int after = Bond.levelOf(data);
-		if (after > before) {
+		PetManager mgr = PetManager.get();
+		mgr.rememberXp(data);
+		PetType unlockedNow = mgr.checkUnlocks();
+		if (unlockedNow != null) {
+			say(Component.translatable("minepets.say.unlocked", unlockedNow.displayName()), 6f);
+			play(data.petType().soundHappy, 1.4f, 0.8f);
+			spawnHeart();
+			spawnHeart();
+			spawnHeart();
+		} else if (after > before) {
 			say(Component.translatable("minepets.say.levelup", data.name, after), 4.5f);
 			play(data.petType().soundHappy, 1.3f, 0.6f);
 			spawnHeart();
@@ -1132,6 +1205,21 @@ public final class PetController {
 	}
 
 	/** Twarde lądowanie: obrażenia (serduszka humoru), dźwięk i cząsteczki (kurz, gwiazdki, czerwone iskry). */
+	private void spawnLandDust(int n) {
+		float gy = groundY();
+		for (int i = 0; i < n; i++) {
+			Particle p = new Particle();
+			p.x = x + (rng.nextFloat() - 0.5f) * data.size * 0.5f;
+			p.y = gy - 1f;
+			p.vx = (i % 2 == 0 ? 1f : -1f) * (20f + rng.nextFloat() * 40f);
+			p.vy = -(6f + rng.nextFloat() * 14f);
+			p.life = 0.4f;
+			p.color = 0xFFC9B99A;
+			p.grav = 60f;
+			particles.add(p);
+		}
+	}
+
 	private void landHard() {
 		float dmg = fallDmg;
 		fallDmg = 0f;
@@ -1444,7 +1532,7 @@ public final class PetController {
 		bondTick += dt;
 		if (bondTick >= 60f) {
 			bondTick = 0f;
-			addBond(1f);
+			addBond("time", 0.5f);
 		}
 		if (saveTimer > 30f) {
 			saveTimer = 0f;
@@ -1613,7 +1701,7 @@ public final class PetController {
 					bvx = dir * 40f;
 					bvy = -150f;
 					data.happiness = Math.min(100f, data.happiness + 4f);
-					addBond(3f);
+					addBond("ball", 3f);
 					spawnHeart();
 					play(data.petType().soundHappy, 1.1f, 0.6f);
 					setState(State.HAPPY);
@@ -1720,7 +1808,7 @@ public final class PetController {
 					if (cupGuess == cupTreat) {
 						cupsPhase = 3;
 						cupsTimer = 2.5f;
-						addBond(4f);
+						addBond("cups", 6f);
 						data.hunger = Math.min(100f, data.hunger + 10f);
 						data.happiness = Math.min(100f, data.happiness + 8f);
 						data.fun = Math.min(100f, data.fun + 25f);
@@ -1897,7 +1985,7 @@ public final class PetController {
 				}
 				if (stateTime > 2.4f) {
 					data.happiness = Math.min(100f, data.happiness + 5f);
-					addBond(2f);
+					addBond("trick", 3f);
 					setState(State.HAPPY);
 				}
 				break;
@@ -1975,13 +2063,48 @@ public final class PetController {
 			case FALL:
 				vy += 900f * dt;
 				y += vy * dt;
+				x += vx * dt;
+				fallMinY = Math.min(fallMinY, y);
+				if (Math.abs(vx) > 40f) {
+					dir = vx > 0f ? 1 : -1;
+				}
+				// odbicie od ścian i sufitu
+				if (x < half) {
+					x = half;
+					vx = Math.abs(vx) * 0.6f;
+				} else if (x > w - half) {
+					x = w - half;
+					vx = -Math.abs(vx) * 0.6f;
+				}
+				if (y < 0f) {
+					y = 0f;
+					vy = Math.abs(vy) * 0.4f;
+				}
 				if (y >= ground) {
 					y = ground;
-					vy = 0f;
-					if (fallDmg > 0f) {
-						landHard();
+					if (vy > 260f && bounces < 2) {
+						// odbicie od ziemi: coraz niższy podskok
+						vy = -vy * 0.38f;
+						vx *= 0.75f;
+						bounces++;
+						play("entity.generic.small_fall", 1.3f, 0.35f);
+						spawnLandDust(5);
 					} else {
-						setState(State.IDLE);
+						vy = 0f;
+						vx = 0f;
+						fallDmg = 0f;
+						if (lastH > 0) {
+							if (fallMinY < lastH * 0.25f) {
+								fallDmg = 20f;
+							} else if (fallMinY < lastH * 0.5f) {
+								fallDmg = 10f;
+							}
+						}
+						if (fallDmg > 0f) {
+							landHard();
+						} else {
+							setState(State.IDLE);
+						}
 					}
 				}
 				break;
@@ -2092,6 +2215,7 @@ public final class PetController {
 		boolean sleeping = state == State.SLEEP;
 		boolean sitting = state == State.SIT || state == State.PETTED || sleeping || state == State.SHELTER
 			|| state == State.WHIMPER || state == State.BATH;
+		PetPoses.setBaby(e, data.baby && data.petType().hasBaby());
 		PetPoses.apply(e, sitting, sleeping);
 		PetPoses.setUpsideDown(e, state == State.BELLY);
 
@@ -2130,6 +2254,7 @@ public final class PetController {
 				return null;
 			}
 			PetPoses.tame(e);
+			PetVariants.apply(e, type, data.variant, mc.level);
 			e.setSilent(true);
 			entity = e;
 			entityLevel = mc.level;
@@ -2630,7 +2755,7 @@ public final class PetController {
 		} else if (state == State.SLEEP || yawn) {
 			eyes = HamsterArt.EYES_CLOSED;
 		}
-		HamsterArt.draw(g, x + shake, feet, px, dir, pose, moving, running, eyes, yawn, sad, dip, stateTime);
+		HamsterArt.draw(g, x + shake, feet, px, dir, pose, moving, running, eyes, yawn, sad, dip, stateTime, data.variant);
 	}
 
 	/** Pierwsza faza rysowania: sam zwierzak (model z gry) i jego ubranka. */
@@ -2821,7 +2946,9 @@ public final class PetController {
 
 		// cząsteczki: serduszka, łzy i Z
 		for (Particle p : particles) {
-			if (p.color != 0) {
+			if (p.text != null) {
+				g.drawString(font, p.text, Math.round(p.x) - font.width(p.text) / 2, Math.round(p.y), 0xFFFFE066);
+			} else if (p.color != 0) {
 				int cx = Math.round(p.x);
 				int cyy = Math.round(p.y);
 				g.fill(cx, cyy, cx + 2, cyy + 2, p.color);
