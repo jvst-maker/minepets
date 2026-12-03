@@ -263,5 +263,20 @@
 	"minepets.mood.lazy": "lazy",
 	"minepets.mood.curious": "curious",
 	"minepets.mood.energetic": "energetic",
-	"minepets.say.mood": "%s is feeling %s!"
+	"minepets.say.mood": "%s is feeling %s!",
+	"minepets.species.wolf": "Wolf",
+	"minepets.species.cat": "Cat",
+	"minepets.species.fox": "Fox",
+	"minepets.species.parrot": "Parrot",
+	"minepets.species.ocelot": "Ocelot",
+	"minepets.species.rabbit": "Rabbit",
+	"minepets.species.chicken": "Chicken",
+	"minepets.species.pig": "Pig",
+	"minepets.species.hamster": "Hamster",
+	"minepets.species.axolotl": "Axolotl",
+	"minepets.state.grab": "Holding your cursor! Shake the mouse: %s%%",
+	"minepets.say.grab": "%s: Got your cursor!",
+	"minepets.say.grabfree": "%s: Okay, okay, I let go!",
+	"minepets.daily.tip": "Claim daily reward: +%s coins (streak: %s)",
+	"minepets.daily.done": "Daily reward claimed. Tomorrow: +%s coins"
 }

@@ -58,6 +58,8 @@ public final class PetData {
 	/** reakcje na świat: creeper, obrażenia, noc, deszcz */
 	/** system więzi i poziomów włączony */
 	public boolean bondEnabled = true;
+	/** wybrany język moda (kod, np. de_de); pusty = język gry */
+	public String lang = "";
 	/** poziom napełnienia misek 0..1 (wspólne, zapisywane w pierwszym wpisie) */
 	public float bowlFood = 1f;
 	public float bowlWater = 1f;

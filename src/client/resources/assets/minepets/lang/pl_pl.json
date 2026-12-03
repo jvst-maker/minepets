@@ -263,5 +263,20 @@
 	"minepets.mood.lazy": "leniwy",
 	"minepets.mood.curious": "ciekawski",
 	"minepets.mood.energetic": "energiczny",
-	"minepets.say.mood": "%s: nastrój – %s!"
+	"minepets.say.mood": "%s: nastrój – %s!",
+	"minepets.species.wolf": "Wilk",
+	"minepets.species.cat": "Kot",
+	"minepets.species.fox": "Lis",
+	"minepets.species.parrot": "Papuga",
+	"minepets.species.ocelot": "Ocelot",
+	"minepets.species.rabbit": "Królik",
+	"minepets.species.chicken": "Kurczak",
+	"minepets.species.pig": "Świnia",
+	"minepets.species.hamster": "Chomik",
+	"minepets.species.axolotl": "Aksolotl",
+	"minepets.state.grab": "Trzyma twój kursor! Potrząśnij myszką: %s%%",
+	"minepets.say.grab": "%s: Mam twój kursor!",
+	"minepets.say.grabfree": "%s: Dobra, puszczam!",
+	"minepets.daily.tip": "Odbierz nagrodę dzienną: +%s monet (seria: %s)",
+	"minepets.daily.done": "Nagroda odebrana. Jutro: +%s monet"
 }

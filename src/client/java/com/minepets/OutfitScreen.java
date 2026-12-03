@@ -20,7 +20,7 @@ public class OutfitScreen extends Screen {
 	private PetController pet = mgr.selected();
 
 	public OutfitScreen() {
-		super(Component.translatable("minepets.outfit.title"));
+		super(Tr.t("minepets.outfit.title"));
 	}
 
 	private int panelX() {
@@ -63,13 +63,13 @@ public class OutfitScreen extends Screen {
 		// czapki
 		for (int i = 0; i <= 4; i++) {
 			final int hat = i;
-			Component label = i == 0 ? Component.translatable("minepets.outfit.none") : Component.translatable("minepets.hat." + i);
+			Component label = i == 0 ? Tr.t("minepets.outfit.none") : Tr.t("minepets.hat." + i);
 			if (d.hat == i) {
 				label = Component.literal("> ").append(label);
 			}
 			boolean ok = Bond.ok(d, Bond.HAT_REQ[i]);
 			if (!ok) {
-				label = Component.translatable("minepets.bond.locked", Bond.HAT_REQ[i]);
+				label = Tr.t("minepets.bond.locked", Bond.HAT_REQ[i]);
 			}
 			Button hb = Button.builder(label, b -> {
 				d.hat = hat;
@@ -81,13 +81,13 @@ public class OutfitScreen extends Screen {
 		// okulary
 		for (int i = 0; i <= 3; i++) {
 			final int gl = i;
-			Component label = i == 0 ? Component.translatable("minepets.outfit.none") : Component.translatable("minepets.glasses." + i);
+			Component label = i == 0 ? Tr.t("minepets.outfit.none") : Tr.t("minepets.glasses." + i);
 			if (d.glasses == i) {
 				label = Component.literal("> ").append(label);
 			}
 			boolean ok = Bond.ok(d, Bond.GLASSES_REQ[i]);
 			if (!ok) {
-				label = Component.translatable("minepets.bond.locked", Bond.GLASSES_REQ[i]);
+				label = Tr.t("minepets.bond.locked", Bond.GLASSES_REQ[i]);
 			}
 			Button gb = Button.builder(label, b -> {
 				d.glasses = gl;
@@ -103,11 +103,11 @@ public class OutfitScreen extends Screen {
 		addRenderableWidget(Button.builder(Component.literal(">"), b -> d.accDx++).bounds(px + 32, by, 24, 20).build());
 		addRenderableWidget(Button.builder(Component.literal("^"), b -> d.accDy--).bounds(px + 58, by, 24, 20).build());
 		addRenderableWidget(Button.builder(Component.literal("v"), b -> d.accDy++).bounds(px + 84, by, 24, 20).build());
-		addRenderableWidget(Button.builder(Component.translatable("minepets.outfit.reset"), b -> {
+		addRenderableWidget(Button.builder(Tr.t("minepets.outfit.reset"), b -> {
 			d.accDx = 0;
 			d.accDy = 0;
 		}).bounds(px + 114, by, 110, 20).build());
-		addRenderableWidget(Button.builder(Component.translatable("minepets.outfit.done"), b -> {
+		addRenderableWidget(Button.builder(Tr.t("minepets.outfit.done"), b -> {
 			if (this.minecraft != null) {
 				this.minecraft.setScreen(new PetScreen());
 			}
@@ -136,13 +136,13 @@ public class OutfitScreen extends Screen {
 		int px = panelX();
 		Ui.frame(g, px, PANEL_Y, px + PANEL_W, PANEL_Y + panelH());
 
-		g.drawString(this.font, Component.translatable("minepets.outfit.title").getString() + ": " + pet.data.name,
+		g.drawString(this.font, Tr.t("minepets.outfit.title").getString() + ": " + pet.data.name,
 			px + 6, rowY(0), 0xFFFFFFFF);
 
 		int[] vals = rowValues();
 		for (int r = 0; r < 4; r++) {
 			int y = rowY(r + 1);
-			g.drawString(this.font, Component.translatable("minepets.outfit." + ROW_KEYS[r], "").getString().replace(": ", ""),
+			g.drawString(this.font, Tr.t("minepets.outfit." + ROW_KEYS[r], "").getString().replace(": ", ""),
 				px + 6, y + 4, 0xFFE0E0E0);
 			// pole "brak" + 11 kolorów
 			for (int i = -1; i < PetController.DYE.length; i++) {
@@ -157,11 +157,11 @@ public class OutfitScreen extends Screen {
 			}
 			if (!Bond.ok(pet.data, rowReq(r))) {
 				g.fill(px + 77, y - 1, px + 78 + 12 * (SW + 2), y + SW + 1, 0xE0000000);
-				g.drawString(this.font, Component.translatable("minepets.bond.locked", rowReq(r)).getString(), px + 84, y + 4, 0xFFFFAA55);
+				g.drawString(this.font, Tr.t("minepets.bond.locked", rowReq(r)).getString(), px + 84, y + 4, 0xFFFFAA55);
 			}
 		}
-		g.drawString(this.font, Component.translatable("minepets.outfit.hatrow").getString(), px + 6, rowY(5) + 3, 0xFFE0E0E0);
-		g.drawString(this.font, Component.translatable("minepets.outfit.glassesrow").getString(), px + 6, rowY(6) + 3, 0xFFE0E0E0);
+		g.drawString(this.font, Tr.t("minepets.outfit.hatrow").getString(), px + 6, rowY(5) + 3, 0xFFE0E0E0);
+		g.drawString(this.font, Tr.t("minepets.outfit.glassesrow").getString(), px + 6, rowY(6) + 3, 0xFFE0E0E0);
 
 		super.render(g, mouseX, mouseY, partialTick);
 	}

@@ -289,25 +289,35 @@ public final class PetManager {
 		return idx <= 0 || main.ownedVariants.contains(t.id + ":" + PetVariants.id(t, idx));
 	}
 
-	private long dailyNextCheck = 0;
+	/** Czy dzisiejsza nagroda dzienna czeka na odebranie. */
+	public boolean dailyAvailable() {
+		return main.lastDailyDay != java.time.LocalDate.now().toEpochDay();
+	}
 
-	/** Dzienna nagroda: 30 monet za pierwsze wejście danego dnia, +15 za każdy dzień serii (max 120 od 7. dnia). */
-	private void dailyCheck() {
-		long now = System.currentTimeMillis();
-		if (now < dailyNextCheck) {
-			return;
-		}
-		dailyNextCheck = now + 30000L;
+	/** Seria, jaką będzie miał gracz po odebraniu nagrody (dziś, albo jutro, jeśli dziś już odebrana). */
+	public int dailyNextStreak() {
 		long today = java.time.LocalDate.now().toEpochDay();
 		if (main.lastDailyDay == today) {
+			return main.dailyStreak + 1;
+		}
+		return main.lastDailyDay == today - 1 ? main.dailyStreak + 1 : 1;
+	}
+
+	/** Nagroda za dany dzień serii: 30 monet, +15 za każdy dzień (max 120 od 7. dnia). */
+	public static int dailyReward(int streak) {
+		return 30 + 15 * (Math.min(Math.max(streak, 1), 7) - 1);
+	}
+
+	/** Odbiera nagrodę dzienną (przycisk przy monetach). */
+	public void claimDaily() {
+		if (!dailyAvailable()) {
 			return;
 		}
-		main.dailyStreak = main.lastDailyDay == today - 1 ? main.dailyStreak + 1 : 1;
-		main.lastDailyDay = today;
-		int day = Math.min(main.dailyStreak, 7);
-		int got = addCoins(30 + 15 * (day - 1));
+		main.dailyStreak = dailyNextStreak();
+		main.lastDailyDay = java.time.LocalDate.now().toEpochDay();
+		int got = addCoins(dailyReward(main.dailyStreak));
 		save();
-		pets.get(0).shout(net.minecraft.network.chat.Component.translatable("minepets.say.daily", got, main.dailyStreak));
+		selected().shout(Tr.t("minepets.say.daily", got, main.dailyStreak));
 	}
 
 	public boolean ownsSkin(int mode, int idx) {
@@ -823,7 +833,6 @@ public final class PetManager {
 		int w = g.guiWidth();
 		int h = g.guiHeight();
 		tick(w, h);
-		dailyCheck();
 
 		if (backLayer) {
 			// tylko zwierzaki schowane za paskiem szybkiego dostępu

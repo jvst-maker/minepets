@@ -136,7 +136,7 @@ public enum PetType {
 	}
 
 	public Component displayName() {
-		return Component.translatable("entity.minecraft." + id);
+		return Tr.t("minepets.species." + id);
 	}
 
 	/** Czy gatunek ma w grze małą wersję (papuga i chomik nie mają). */

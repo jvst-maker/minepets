@@ -81,8 +81,8 @@ public final class PetController {
 		mood = next;
 		moodT = 360f + rng.nextFloat() * 300f;
 		if (old >= 0) {
-			say(Component.translatable("minepets.say.mood", data.name,
-				Component.translatable("minepets.mood." + moodKey())), 4f);
+			say(Tr.t("minepets.say.mood", data.name,
+				Tr.t("minepets.mood." + moodKey())), 4f);
 		}
 	}
 
@@ -333,7 +333,7 @@ public final class PetController {
 				cupLift[i] = 0f;
 			}
 			wake();
-			say(Component.translatable("minepets.say.cups.pick"), 4f);
+			say(Tr.t("minepets.say.cups.pick"), 4f);
 		} else {
 			cupsMode = false;
 			if (state == State.CUPS_GO || state == State.CUPS) {
@@ -397,7 +397,7 @@ public final class PetController {
 				cupUp[i] = false;
 			}
 			cupsPhase = 0;
-			say(Component.translatable("minepets.say.cups.pick"), 4f);
+			say(Tr.t("minepets.say.cups.pick"), 4f);
 		}
 	}
 
@@ -443,7 +443,7 @@ public final class PetController {
 			float w = lastW > 0 ? lastW : 400f;
 			hideSpotX = w / 2f + (rng.nextInt(3) - 1) * 60f;
 			setState(State.HIDE_GO);
-			say(Component.translatable("minepets.say.hide", data.name), 3f);
+			say(Tr.t("minepets.say.hide", data.name), 3f);
 		} else {
 			stopHide();
 		}
@@ -459,11 +459,12 @@ public final class PetController {
 	private void found() {
 		boolean wasScared = scared;
 		addBond("found", 6f);
+		addCoins("found", 0.2f);
 		scared = false;
 		scaredT = 0f;
 		hideMode = false;
 		data.happiness = Math.min(100f, data.happiness + 10f);
-		say(Component.translatable(wasScared ? "minepets.say.comfort" : "minepets.say.found", data.name), 3.5f);
+		say(Tr.t(wasScared ? "minepets.say.comfort" : "minepets.say.found", data.name), 3.5f);
 		play(data.petType().soundHappy, 1.2f, 0.7f);
 		spawnHeart();
 		spawnHeart();
@@ -472,7 +473,94 @@ public final class PetController {
 	}
 
 	private boolean wantsChase() {
-		return (playMode && hasLook) || laserMode;
+		return !grabbing && ((playMode && hasLook) || laserMode);
+	}
+
+	// --- zwierzak chwyta kursor: trzyma go, dopóki gracz nie potrząśnie myszką przez 3 s ---
+	private boolean grabbing = false;
+	private float shakeT = 0f;
+	private float revT = 0f;
+	private float shSpeed = 0f;
+	private int shSignX = 0;
+	private int shSignY = 0;
+	private float grabCd = 30f;
+	private float grabRoll = 0f;
+
+	public boolean isGrabbing() {
+		return grabbing;
+	}
+
+	/** Postęp strząsania 0..1. */
+	public float grabProgress() {
+		return Math.min(1f, shakeT / 3f);
+	}
+
+	/** Miejsce w pyszczku zwierzaka, w którym wisi kursor (współrzędne GUI). */
+	public float grabX() {
+		return dir > 0 ? hx1 - 6f : hx0 + 6f;
+	}
+
+	public float grabY() {
+		return hy0 + (hy1 - hy0) * 0.5f;
+	}
+
+	private void startGrab() {
+		grabbing = true;
+		shakeT = 0f;
+		revT = 0f;
+		shSpeed = 0f;
+		shSignX = 0;
+		shSignY = 0;
+		say(Tr.t("minepets.say.grab", data.name), 4f);
+		play(data.petType().soundHappy, 1.2f, 0.6f);
+		setState(State.IDLE);
+	}
+
+	/** Puszcza kursor (strząśnięty, albo ekran się zamknął). */
+	public void releaseGrab(boolean shaken) {
+		if (!grabbing) {
+			return;
+		}
+		grabbing = false;
+		shakeT = 0f;
+		grabCd = 30f;
+		if (shaken) {
+			say(Tr.t("minepets.say.grabfree", data.name), 3.5f);
+			play(data.petType().soundHappy, 0.9f, 0.6f);
+			flee(x - dir * 40f);
+		}
+	}
+
+	/** Przesunięcie kursora (px GUI) od miejsca, w którym go trzymamy, w ostatniej klatce. */
+	public void grabMove(float dx, float dy, float dt) {
+		if (!grabbing) {
+			return;
+		}
+		float speed = (float) Math.hypot(dx, dy) / Math.max(dt, 0.001f);
+		shSpeed = shSpeed * 0.7f + speed * 0.3f;
+		if (Math.abs(dx) >= 2f) {
+			int s = dx > 0f ? 1 : -1;
+			if (shSignX != 0 && s != shSignX) {
+				revT = 0.3f;
+			}
+			shSignX = s;
+		}
+		if (Math.abs(dy) >= 2f) {
+			int s = dy > 0f ? 1 : -1;
+			if (shSignY != 0 && s != shSignY) {
+				revT = 0.3f;
+			}
+			shSignY = s;
+		}
+		revT -= dt;
+		if (revT > 0f && shSpeed > 250f) {
+			shakeT += dt;
+		} else {
+			shakeT = Math.max(0f, shakeT - dt * 0.5f);
+		}
+		if (shakeT >= 3f) {
+			releaseGrab(true);
+		}
 	}
 
 	public boolean isPlayMode() {
@@ -672,7 +760,7 @@ public final class PetController {
 			&& state != State.EAT) {
 			setState(State.BELLY);
 			petTimer = 1.5f;
-			say(Component.translatable("minepets.say.belly", data.name), 3f);
+			say(Tr.t("minepets.say.belly", data.name), 3f);
 			play(data.petType().soundHappy, 1.0f, 0.6f);
 		}
 	}
@@ -702,7 +790,7 @@ public final class PetController {
 			return false;
 		}
 		if (data.hunger >= 97f) {
-			say(Component.translatable("minepets.say.full", data.name), 3f);
+			say(Tr.t("minepets.say.full", data.name), 3f);
 			play(data.petType().soundHungry, 1.2f, 0.4f);
 			return false;
 		}
@@ -856,7 +944,7 @@ public final class PetController {
 		if (busyState() || state == State.SLEEP) {
 			return;
 		}
-		say(Component.translatable("minepets.say.creeper", data.name), 3.5f);
+		say(Tr.t("minepets.say.creeper", data.name), 3.5f);
 		play(data.petType().soundHungry, 1.3f, 0.5f);
 	}
 
@@ -870,7 +958,7 @@ public final class PetController {
 		partner = null;
 		float w = lastW > 0 ? lastW : 400f;
 		hideSpotX = w / 2f + (index - (PetManager.get().count() - 1) / 2f) * 70f;
-		say(Component.translatable("minepets.say.boom", data.name), 3f);
+		say(Tr.t("minepets.say.boom", data.name), 3f);
 		play(data.petType().soundHungry, 1.5f, 0.6f);
 		eatingItem = ItemStack.EMPTY;
 		setState(State.HIDE_GO);
@@ -884,7 +972,7 @@ public final class PetController {
 		whimperCd = 5f;
 		wake();
 		data.happiness = Math.max(0f, data.happiness - 2f);
-		say(Component.translatable("minepets.say.whimper", data.name), 3.5f);
+		say(Tr.t("minepets.say.whimper", data.name), 3.5f);
 		play(data.petType().soundHungry, 0.9f, 0.55f);
 		tearTimer = 0f;
 		setState(State.WHIMPER);
@@ -1045,7 +1133,7 @@ public final class PetController {
 		if (on) {
 			PetController other = PetManager.get().bathingPet();
 			if (other != null && other != this) {
-				say(Component.translatable("minepets.say.bathbusy", data.name), 3f);
+				say(Tr.t("minepets.say.bathbusy", data.name), 3f);
 				return;
 			}
 			if (state == State.HELD || state == State.FALL || state == State.EAT) {
@@ -1087,7 +1175,7 @@ public final class PetController {
 			data.happiness = Math.min(100f, data.happiness + 12f);
 			addBond("wash", 12f);
 			addCoins("wash", 15f);
-			say(Component.translatable("minepets.say.washed", data.name), 3.5f);
+			say(Tr.t("minepets.say.washed", data.name), 3.5f);
 			for (int i = 0; i < 3; i++) {
 				spawnHeart();
 			}
@@ -1144,6 +1232,16 @@ public final class PetController {
 
 	/** Dodaje doświadczenie więzi (tylko gdy system jest włączony) i ogłasza nowy poziom. */
 	/** zmęczenie aktywności: im częściej ta sama czynność, tym mniej punktów (odnawia się z czasem) */
+	/** czas do kolejnej nagrody w monetach za zabawę (pościg, zabawa z innym petem) */
+	private float playCoinCd = 0f;
+
+	private void playCoins() {
+		if (playCoinCd <= 0f) {
+			playCoinCd = 60f;
+			addCoins("play", 0.5f);
+		}
+	}
+
 	private final java.util.HashMap<String, float[]> fatigue = new java.util.HashMap<>();
 
 	/**
@@ -1211,13 +1309,13 @@ public final class PetController {
 		mgr.rememberXp(data);
 		PetType unlockedNow = mgr.checkUnlocks();
 		if (unlockedNow != null) {
-			say(Component.translatable("minepets.say.unlocked", unlockedNow.displayName()), 6f);
+			say(Tr.t("minepets.say.unlocked", unlockedNow.displayName()), 6f);
 			play(data.petType().soundHappy, 1.4f, 0.8f);
 			spawnHeart();
 			spawnHeart();
 			spawnHeart();
 		} else if (after > before) {
-			say(Component.translatable("minepets.say.levelup", data.name, after), 4.5f);
+			say(Tr.t("minepets.say.levelup", data.name, after), 4.5f);
 			play(data.petType().soundHappy, 1.3f, 0.6f);
 			spawnHeart();
 			spawnHeart();
@@ -1242,7 +1340,7 @@ public final class PetController {
 	/** Południe: zwierzak ziewa i przeciąga się. */
 	void yawn() {
 		if ((state == State.IDLE || state == State.WALK || state == State.SIT) && !modeActive()) {
-			say(Component.translatable("minepets.say.yawn", data.name), 3f);
+			say(Tr.t("minepets.say.yawn", data.name), 3f);
 			play(data.petType().soundPet, 0.7f, 0.5f);
 			setState(State.YAWN);
 		}
@@ -1268,7 +1366,7 @@ public final class PetController {
 		}
 		if (!m.isNight() && sleepByNight && (state == State.SLEEP || state == State.GO_BED)) {
 			sleepByNight = false;
-			say(Component.translatable("minepets.say.morning", data.name), 3.5f);
+			say(Tr.t("minepets.say.morning", data.name), 3.5f);
 			play(data.petType().soundHappy, 1.0f, 0.5f);
 			setState(State.YAWN);
 		}
@@ -1297,7 +1395,7 @@ public final class PetController {
 		boolean big = dmg >= 20f;
 		play(big ? "entity.generic.big_fall" : "entity.generic.small_fall", 1f, 0.7f);
 		play(data.petType().soundHungry, 1.2f, 0.7f);
-		say(Component.translatable(big ? "minepets.say.hurt.big" : "minepets.say.hurt", data.name), 3f);
+		say(Tr.t(big ? "minepets.say.hurt.big" : "minepets.say.hurt", data.name), 3f);
 		float gy = groundY();
 		// kurz rozchodzi się na boki
 		for (int i = 0; i < 14; i++) {
@@ -1462,7 +1560,7 @@ public final class PetController {
 			}
 			if (data.clean < 25f && dirtyCd <= 0f) {
 				dirtyCd = 60f;
-				say(Component.translatable("minepets.say.dirty", data.name), 4f);
+				say(Tr.t("minepets.say.dirty", data.name), 4f);
 			}
 		}
 		if (data.wander && PetManager.get().count() > 1 && !modeActive() && rng.nextFloat() < (moodId() == 1 ? 0.45f : 0.3f)) {
@@ -1524,6 +1622,8 @@ public final class PetController {
 
 		// --- potrzeby ---
 		moodTick(dt);
+		grabCd -= dt;
+		playCoinCd -= dt;
 		data.hunger = Math.max(0f, data.hunger - dt / 75f);
 		data.happiness = Math.max(0f, data.happiness - dt / (data.hunger < 20f ? 45f : 120f));
 		if (state == State.SLEEP) {
@@ -1548,7 +1648,7 @@ public final class PetController {
 		boredCd -= dt;
 		if (data.fun < 25f && boredCd <= 0f && (state == State.IDLE || state == State.SIT)) {
 			boredCd = 60f;
-			say(Component.translatable("minepets.say.bored", data.name), 4f);
+			say(Tr.t("minepets.say.bored", data.name), 4f);
 		}
 		whimperCd -= dt;
 		scaredT -= dt;
@@ -1652,13 +1752,21 @@ public final class PetController {
 					// kropka tuż obok: skok na nią
 					if (pounceT <= 0f && ly > ground - data.size * 1.1f && rng.nextFloat() < 1.5f * dt) {
 						pounceT = 0.45f;
+						playCoins();
 						play("entity.cat.ambient", 1.3f, 0.4f);
 					}
 				} else if (stateTime > 2.5f) {
 					data.happiness = Math.min(100f, data.happiness + 2f);
+					playCoins();
 					play(data.petType().soundHappy, 1.1f, 0.5f);
 					spawnHeart();
 					stateTime = 0f;
+					// co 30 s spędzonych przy kursorze zwierzak go chwyta
+					grabRoll += 2.5f;
+					if (!laserMode && grabRoll >= 30f && grabCd <= 0f) {
+						grabRoll = 0f;
+						startGrab();
+					}
 				}
 				break;
 			}
@@ -1774,6 +1882,7 @@ public final class PetController {
 					bvy = -150f;
 					data.happiness = Math.min(100f, data.happiness + 4f);
 					addBond("ball", 3f);
+					addCoins("ball", 0.2f);
 					spawnHeart();
 					play(data.petType().soundHappy, 1.1f, 0.6f);
 					setState(State.HAPPY);
@@ -1823,7 +1932,7 @@ public final class PetController {
 				if (scared) {
 					if (scaredT <= 0f) {
 						scared = false;
-						say(Component.translatable("minepets.say.calm", data.name), 3.5f);
+						say(Tr.t("minepets.say.calm", data.name), 3.5f);
 						play(data.petType().soundHappy, 1.0f, 0.5f);
 						if (!hideMode) {
 							setState(State.HAPPY);
@@ -1834,7 +1943,7 @@ public final class PetController {
 				} else if (stateTime > 90f) {
 					// nikt nie znalazł: sam wychodzi
 					hideMode = false;
-					say(Component.translatable("minepets.say.here", data.name), 3.5f);
+					say(Tr.t("minepets.say.here", data.name), 3.5f);
 					play(data.petType().soundHappy, 1.0f, 0.5f);
 					setState(State.HAPPY);
 				}
@@ -1881,17 +1990,18 @@ public final class PetController {
 						cupsPhase = 3;
 						cupsTimer = 2.5f;
 						addBond("cups", 6f);
+						addCoins("cups", 0.2f);
 						data.hunger = Math.min(100f, data.hunger + 10f);
 						data.happiness = Math.min(100f, data.happiness + 8f);
 						data.fun = Math.min(100f, data.fun + 25f);
-						say(Component.translatable("minepets.say.cups.win", data.name), 3.5f);
+						say(Tr.t("minepets.say.cups.win", data.name), 3.5f);
 						play(data.petType().soundHappy, 1.2f, 0.7f);
 						play("entity.generic.eat", 1f, 0.5f);
 						spawnHeart();
 						spawnHeart();
 						setState(State.HAPPY);
 					} else {
-						say(Component.translatable("minepets.say.cups.miss", data.name), 2.5f);
+						say(Tr.t("minepets.say.cups.miss", data.name), 2.5f);
 						play("entity.villager.no", 1.3f, 0.4f);
 					}
 				} else if (cupLifted && stateTime > 2.0f) {
@@ -1905,7 +2015,7 @@ public final class PetController {
 				float dx = bowlCenter(bowlKind) - x;
 				if (Math.abs(dx) < 4f) {
 					if (bowlLevel(bowlKind) <= 0.05f) {
-						say(Component.translatable("minepets.say.bowlempty", data.name), 3f);
+						say(Tr.t("minepets.say.bowlempty", data.name), 3f);
 						setState(State.IDLE);
 					} else {
 						eatSounds = 0;
@@ -2058,6 +2168,7 @@ public final class PetController {
 				if (stateTime > 2.4f) {
 					data.happiness = Math.min(100f, data.happiness + 5f);
 					addBond("trick", 3f);
+					addCoins("trick", 0.2f);
 					setState(State.HAPPY);
 				}
 				break;
@@ -2109,6 +2220,7 @@ public final class PetController {
 					play(data.petType().soundHappy, 1.3f, 0.35f);
 					if (tagRounds >= 3) {
 						partner.joyWith();
+						playCoins();
 						partner = null;
 						data.happiness = Math.min(100f, data.happiness + 6f);
 						setState(State.HAPPY);
@@ -2187,7 +2299,7 @@ public final class PetController {
 		// głodny zwierzak się upomina
 		if (data.hunger < 20f && hungryCd <= 0f && (state == State.IDLE || state == State.SIT || state == State.WALK)) {
 			hungryCd = 45f;
-			say(Component.translatable("minepets.say.hungry", data.name), 4f);
+			say(Tr.t("minepets.say.hungry", data.name), 4f);
 			play(data.petType().soundHungry, 1.0f, 0.5f);
 		}
 
