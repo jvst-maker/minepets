@@ -33,6 +33,8 @@ public class PetScreen extends Screen {
 	private PetController pet = mgr.selected();
 	private PetController pettingPet;
 	private int settingsPage;
+	/** gatunek przeglądany w sklepie */
+	private PetType shopType = PetType.CAT;
 	/** wybrana kategoria przycisków: 0 Zabawy, 1 Opieka (pamiętana między otwarciami) */
 	private static int category;
 	private boolean spongeHeld;
@@ -137,7 +139,7 @@ public class PetScreen extends Screen {
 				rebuildWidgets();
 			}).bounds(x0, row2, bw, 20).build());
 
-			addRenderableWidget(Button.builder(lbl(Items.SNOWBALL, toyLabel()), b -> {
+			addRenderableWidget(Button.builder(lbl(toyIcon(), toyLabel()), b -> {
 				pet.setFetchMode(!pet.isFetchMode());
 				rebuildWidgets();
 			}).bounds(x0 + (bw + gap), row2, bw, 20).build());
@@ -191,6 +193,21 @@ public class PetScreen extends Screen {
 		}
 	}
 
+	/** Ikona zabawki: kość (wilk), kłębek (kot, ocelot), nasiona (papuga), reszta: piłka (kulka śluzu). */
+	private Item toyIcon() {
+		switch (pet.data.petType()) {
+			case WOLF:
+				return Items.BONE;
+			case CAT:
+			case OCELOT:
+				return Items.STRING;
+			case PARROT:
+				return Items.WHEAT_SEEDS;
+			default:
+				return Items.SLIME_BALL;
+		}
+	}
+
 	/** Zabawka zależna od gatunku: kość (pies), kłębek (kot), piłka (lis). */
 	private Component toyLabel() {
 		Component name = Component.translatable("minepets.toy." + pet.data.petType().id);
@@ -214,10 +231,10 @@ public class PetScreen extends Screen {
 		int colW = 134;
 		int lx = px + 2;
 		int rx = px + 2 + colW + 6;
-		String[] tabs = {"general", "outfit", "pets", "bond"};
-		Item[] tabIcons = {Items.CRAFTING_TABLE, Items.LEATHER_HELMET, Items.NAME_TAG, Items.GOLDEN_APPLE};
-		int tw = 80;
-		for (int i = 0; i < 4; i++) {
+		String[] tabs = {"general", "outfit", "pets", "bond", "shop"};
+		Item[] tabIcons = {Items.CRAFTING_TABLE, Items.LEATHER_HELMET, Items.NAME_TAG, Items.GOLDEN_APPLE, Items.EMERALD};
+		int tw = 64;
+		for (int i = 0; i < 5; i++) {
 			final int page = i;
 			Component base = Component.translatable("minepets.tab." + tabs[i]);
 			if (i == settingsPage) {
@@ -236,6 +253,8 @@ public class PetScreen extends Screen {
 			buildOutfit(lx, rx, y, colW);
 		} else if (settingsPage == 3) {
 			buildBond(lx, rx, y, colW);
+		} else if (settingsPage == 4) {
+			buildShop(lx, rx, y, colW);
 		} else {
 			buildPets(lx, rx, y, colW);
 		}
@@ -308,6 +327,61 @@ public class PetScreen extends Screen {
 			d.autoEat = !d.autoEat;
 			b.setMessage(toggleLabel("minepets.setting.autoeat", d.autoEat));
 		}).bounds(rx, y, colW, 20).build());
+	}
+
+	private void buildShop(int lx, int rx, int y, int colW) {
+		addRenderableWidget(Button.builder(Component.translatable("minepets.shop.species",
+			Component.translatable("entity.minecraft." + shopType.id)), b -> {
+			PetType[] all = PetType.values();
+			PetType t = shopType;
+			for (int i = 1; i <= all.length; i++) {
+				PetType c = all[(shopType.ordinal() + i) % all.length];
+				if (PetVariants.has(c)) {
+					t = c;
+					break;
+				}
+			}
+			shopType = t;
+			rebuildWidgets();
+		}).bounds(lx, y, colW, 20).build());
+
+		Button coinBtn = Button.builder(lbl(Items.GOLD_NUGGET, Component.translatable("minepets.shop.coins", mgr.coins(), PetManager.MAX_COINS)), b -> {
+		}).bounds(rx, y, colW, 20).build();
+		coinBtn.active = false;
+		addRenderableWidget(coinBtn);
+
+		String[] ids = PetVariants.ids(shopType);
+		for (int i = 0; i < ids.length; i++) {
+			final int idx = i;
+			int bx = (i % 2 == 0) ? lx : rx;
+			int by = y + 24 + (i / 2) * 24;
+			Component name = Component.translatable("minepets.variant." + shopType.id + "." + ids[i]);
+			boolean owned = mgr.owns(shopType, i);
+			boolean equipped = pet.data.petType() == shopType && pet.data.variant == i;
+			Component label;
+			if (equipped) {
+				label = Component.literal("> ").append(name);
+			} else if (owned) {
+				label = name;
+			} else {
+				label = Component.translatable("minepets.shop.buy", name, PetManager.price(shopType, i));
+			}
+			addRenderableWidget(Button.builder(label, b -> {
+				PetData d = pet.data;
+				if (!mgr.owns(shopType, idx)) {
+					if (!mgr.buy(shopType, idx)) {
+						pet.shout(Component.translatable("minepets.say.nocoins"));
+						return;
+					}
+					pet.shout(Component.translatable("minepets.say.bought", name));
+				}
+				if (d.petType() == shopType) {
+					d.variant = idx;
+					pet.refreshEntity();
+				}
+				rebuildWidgets();
+			}).bounds(bx, by, colW, 20).build());
+		}
 	}
 
 	private void buildBond(int lx, int rx, int y, int colW) {
@@ -455,11 +529,11 @@ public class PetScreen extends Screen {
 		addRenderableWidget(babyBtn);
 
 		Button varBtn = Button.builder(variantLabel(), b -> {
-			d.variant = (d.variant + 1) % PetVariants.ids(d.petType()).length;
+			d.variant = mgr.nextOwned(d.petType(), d.variant);
 			pet.refreshEntity();
 			b.setMessage(variantLabel());
 		}).bounds(rx, y, colW, 20).build();
-		varBtn.active = PetVariants.has(d.petType());
+		varBtn.active = PetVariants.has(d.petType()) && mgr.nextOwned(d.petType(), d.variant) != d.variant;
 		addRenderableWidget(varBtn);
 	}
 
@@ -617,8 +691,8 @@ public class PetScreen extends Screen {
 	}
 
 	private int settingsHeight() {
-		int[] rows = {5, 1, 3, 2};
-		return 32 + rows[Math.max(0, Math.min(3, settingsPage))] * 24 + (settingsPage == 3 ? 52 : 0) + (settingsPage == 2 ? 36 : 0);
+		int[] rows = {5, 1, 3, 2, 1 + (PetVariants.ids(shopType).length + 1) / 2};
+		return 32 + rows[Math.max(0, Math.min(4, settingsPage))] * 24 + (settingsPage == 3 ? 52 : 0) + (settingsPage == 2 ? 36 : 0);
 	}
 
 	private void drawSettingsBg(GuiGraphics g) {

@@ -48,6 +48,69 @@ final class PetVariants {
 		}
 	}
 
+	/**
+	 * Cena wariantu w monetach: od 150 (pospolite) do 500 (najrzadsze). Pierwszy wariant gatunku
+	 * jest darmowy. Im rzadszy wariant, tym drożej.
+	 */
+	static int price(PetType t, int idx) {
+		if (idx <= 0) {
+			return 0;
+		}
+		String id = id(t, idx);
+		switch (t) {
+			case CAT:
+				switch (id) {
+					case "black": case "red": return 150;
+					case "siamese": case "british_shorthair": case "calico": return 220;
+					case "persian": case "ragdoll": return 300;
+					case "white": case "all_black": return 380;
+					case "jellie": return 500;
+					default: return 250;
+				}
+			case WOLF:
+				switch (id) {
+					case "spotted": case "snowy": case "black": return 150;
+					case "ashen": case "rusty": case "woods": return 250;
+					case "chestnut": return 350;
+					default: return 450;
+				}
+			case FOX:
+				return 200;
+			case RABBIT:
+				switch (id) {
+					case "white": case "black": return 150;
+					case "white_splotched": case "salt": return 250;
+					case "gold": return 400;
+					default: return 200;
+				}
+			case PARROT:
+				switch (id) {
+					case "blue": case "green": return 200;
+					case "yellow_blue": return 300;
+					default: return 400;
+				}
+			case AXOLOTL:
+				switch (id) {
+					case "wild": return 200;
+					case "gold": return 300;
+					case "cyan": return 400;
+					default: return 500;
+				}
+			case PIG:
+			case CHICKEN:
+				return id.equals("warm") ? 250 : 150;
+			case HAMSTER:
+				switch (id) {
+					case "white": case "gray": return 150;
+					case "brown": return 250;
+					case "black": return 350;
+					default: return 150;
+				}
+			default:
+				return 200;
+		}
+	}
+
 	static boolean has(PetType t) {
 		return ids(t).length > 1;
 	}

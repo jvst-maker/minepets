@@ -64,6 +64,11 @@ public final class PetData {
 	public boolean reactions = true;
 	/** automatyczne jedzenie i picie z misek (wyłączone = karmienie ręczne) */
 	public boolean autoEat = true;
+	/** monety ze sklepu, zdobywane za opiekę (czytane zawsze z pierwszego wpisu) */
+	public int coins = 0;
+	public float coinFrac = 0f;
+	/** kupione warianty w formacie "gatunek:wariant" */
+	public java.util.List<String> ownedVariants = new java.util.ArrayList<>();
 	/** w deszczu pojawia się daszek, pod który chowają się zwierzaki */
 	public boolean rainShelter = true;
 	public boolean visible = true;
@@ -97,6 +102,7 @@ public final class PetData {
 		bedX = m.bedX;
 		reactions = m.reactions;
 		autoEat = m.autoEat;
+		ownedVariants = m.ownedVariants;
 		bondEnabled = m.bondEnabled;
 		speciesXp = m.speciesXp;
 		unlocked = m.unlocked;

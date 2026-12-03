@@ -203,6 +203,7 @@ public final class PetController {
 		boolean heart;
 		/** tekst unoszący się nad zwierzakiem (np. zdobyte punkty) */
 		String text;
+		int textColor = 0xFFFFE066;
 		/** niezerowy = okruszek jedzenia w tym kolorze (ARGB) */
 		int color;
 		/** przyspieszenie w dół dla cząsteczek kolorowych (ujemne = unoszą się, np. bąbelki) */
@@ -606,6 +607,7 @@ public final class PetController {
 		wake();
 		data.happiness = Math.min(100f, data.happiness + 1f);
 		addBond("poke", 0.1f);
+		addCoins("poke", 0.2f);
 		countRub();
 		petReaction();
 	}
@@ -619,6 +621,7 @@ public final class PetController {
 		wake();
 		data.happiness = Math.min(100f, data.happiness + 2.5f);
 		addBond("stroke", 0.15f);
+		addCoins("stroke", 0.5f);
 		countRub();
 		petReaction();
 		spawnHeart();
@@ -672,6 +675,7 @@ public final class PetController {
 		data.happiness = Math.min(100f, data.happiness + food.joy() + (food.favorite() ? 8 : 0));
 		eatingItem = food.stack();
 		addBond("feed", food.favorite() ? 7f : 4f);
+		addCoins("feed", food.favorite() ? 8f : 5f);
 		eatSounds = 0;
 		setState(State.EAT);
 		return true;
@@ -1045,6 +1049,7 @@ public final class PetController {
 			data.clean = 100f;
 			data.happiness = Math.min(100f, data.happiness + 12f);
 			addBond("wash", 12f);
+			addCoins("wash", 15f);
 			say(Component.translatable("minepets.say.washed", data.name), 3.5f);
 			for (int i = 0; i < 3; i++) {
 				spawnHeart();
@@ -1106,7 +1111,7 @@ public final class PetController {
 
 	/**
 	 * Punkty więzi za aktywność. Powtarzanie tej samej czynności daje coraz mniej
-	 * (mnożnik 1 / (1 + 0,5 * zmęczenie), zmęczenie spada o 1 na 90 s), więc nie da się
+	 * (mnożnik 1 / (1 + 0,35 * zmęczenie), zmęczenie spada o 1 na 60 s), więc nie da się
 	 * wbić poziomów samym klikaniem.
 	 */
 	void addBond(String kind, float base) {
@@ -1115,9 +1120,9 @@ public final class PetController {
 		}
 		float now = System.nanoTime() / 1.0e9f;
 		float[] f = fatigue.computeIfAbsent(kind, k -> new float[] {0f, now});
-		f[0] = Math.max(0f, f[0] - (now - f[1]) / 90f);
+		f[0] = Math.max(0f, f[0] - (now - f[1]) / 60f);
 		f[1] = now;
-		float xp = base / (1f + 0.5f * f[0]);
+		float xp = base / (1f + 0.35f * f[0]);
 		f[0] += 1f;
 		if (xp >= 1f) {
 			Particle tp = new Particle();
@@ -1128,9 +1133,37 @@ public final class PetController {
 			tp.life = 1.2f;
 			tp.grav = 0f;
 			tp.text = "+" + Math.round(xp);
+			tp.textColor = 0xFFFFE066;
 			particles.add(tp);
 		}
 		addBondRaw(xp);
+	}
+
+	/** Monety za opiekę (głaskanie, karmienie, mycie): też z malejącą nagrodą za powtarzanie. */
+	void addCoins(String kind, float base) {
+		float now = System.nanoTime() / 1.0e9f;
+		float[] f = fatigue.computeIfAbsent("c_" + kind, k -> new float[] {0f, now});
+		f[0] = Math.max(0f, f[0] - (now - f[1]) / 60f);
+		f[1] = now;
+		float amount = base / (1f + 0.35f * f[0]);
+		f[0] += 1f;
+		int whole = PetManager.get().addCoins(amount);
+		if (whole > 0) {
+			Particle tp = new Particle();
+			tp.x = x + 16f;
+			tp.y = Math.max(0f, hy0 - 4f);
+			tp.vy = -18f;
+			tp.life = 1.2f;
+			tp.grav = 0f;
+			tp.text = "+" + whole + "\u00a2";
+			tp.textColor = 0xFF7FE07F;
+			particles.add(tp);
+		}
+	}
+
+	/** Komunikat zwierzaka z zewnątrz (sklep). */
+	public void shout(Component text) {
+		say(text, 3.5f);
 	}
 
 	private void addBondRaw(float xp) {
@@ -2947,7 +2980,7 @@ public final class PetController {
 		// cząsteczki: serduszka, łzy i Z
 		for (Particle p : particles) {
 			if (p.text != null) {
-				g.drawString(font, p.text, Math.round(p.x) - font.width(p.text) / 2, Math.round(p.y), 0xFFFFE066);
+				g.drawString(font, p.text, Math.round(p.x) - font.width(p.text) / 2, Math.round(p.y), p.textColor);
 			} else if (p.color != 0) {
 				int cx = Math.round(p.x);
 				int cyy = Math.round(p.y);

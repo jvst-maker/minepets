@@ -270,6 +270,65 @@ public final class PetManager {
 		checkUnlocks();
 	}
 
+	// ------------------------------------------------------------------
+	//  Sklep: warianty (skiny) za monety zdobywane za opiekę
+	// ------------------------------------------------------------------
+
+	public int coins() {
+		return main.coins;
+	}
+
+	/** Największa liczba monet, jaką można mieć (nadwyżka przepada). */
+	public static final int MAX_COINS = 2000;
+
+	public static int price(PetType t, int idx) {
+		return PetVariants.price(t, idx);
+	}
+
+	public boolean owns(PetType t, int idx) {
+		return idx <= 0 || main.ownedVariants.contains(t.id + ":" + PetVariants.id(t, idx));
+	}
+
+	/** Kupuje wariant. Zwraca true, gdy się udało. */
+	public boolean buy(PetType t, int idx) {
+		int p = price(t, idx);
+		if (owns(t, idx) || main.coins < p) {
+			return false;
+		}
+		main.coins -= p;
+		main.ownedVariants.add(t.id + ":" + PetVariants.id(t, idx));
+		save();
+		return true;
+	}
+
+	/** Następny kupiony wariant (do przełączania w Pets). */
+	public int nextOwned(PetType t, int cur) {
+		int n = PetVariants.ids(t).length;
+		for (int i = 1; i <= n; i++) {
+			int idx = (cur + i) % n;
+			if (owns(t, idx)) {
+				return idx;
+			}
+		}
+		return cur;
+	}
+
+	/** Dodaje monety (ułamki się sumują). Zwraca liczbę dodanych pełnych monet. */
+	public int addCoins(float amount) {
+		if (main.coins >= MAX_COINS) {
+			main.coinFrac = 0f;
+			return 0;
+		}
+		main.coinFrac += amount;
+		int whole = (int) Math.floor(main.coinFrac);
+		if (whole > 0) {
+			main.coinFrac -= whole;
+			whole = Math.min(whole, MAX_COINS - main.coins);
+			main.coins += whole;
+		}
+		return whole;
+	}
+
 	public void toggleVisible() {
 		main.visible = !main.visible;
 		save();

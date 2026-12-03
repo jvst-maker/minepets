@@ -231,5 +231,11 @@
 	"minepets.variant.hamster.gray": "Gray",
 	"minepets.variant.hamster.brown": "Brown",
 	"minepets.variant.hamster.black": "Black",
-	"minepets.variant.ocelot.default": "Default"
+	"minepets.variant.ocelot.default": "Default",
+	"minepets.tab.shop": "Shop",
+	"minepets.shop.species": "Species: %s",
+	"minepets.shop.coins": "Coins: %s / %s",
+	"minepets.shop.buy": "%s - %s coins",
+	"minepets.say.bought": "New look: %s!",
+	"minepets.say.nocoins": "Not enough coins!"
 }

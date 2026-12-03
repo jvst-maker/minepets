@@ -6,8 +6,8 @@ import java.util.List;
 /** Poziomy więzi ze zwierzakiem i to, co odblokowują. Gdy więź jest wyłączona, wszystko jest odblokowane. */
 final class Bond {
 	static final int MAX = 10;
-	/** punkty potrzebne na poziom L: L^2 * XP_UNIT (poziom 10 = 2000 punktów) */
-	static final float XP_UNIT = 20f;
+	/** punkty potrzebne na poziom L: L^2 * XP_UNIT (poziom 10 = 1200 punktów) */
+	static final float XP_UNIT = 12f;
 
 	/** wymagany poziom: czapki 0..4 (brak, imprezowa, cylinder, Mikołaj, korona) */
 	static final int[] HAT_REQ = {0, 1, 2, 3, 6};
