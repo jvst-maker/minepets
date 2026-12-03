@@ -50,6 +50,43 @@ public final class PetController {
 	private float idleDur = 2f;
 	private float sitDur = 5f;
 
+	// --- nastrój: 0 leniwy, 1 ciekawski, 2 energiczny (zmienia się co kilka minut, nie jest zapisywany) ---
+	private int mood = -1;
+	private float moodT = 0f;
+
+	private int moodId() {
+		return mood < 0 ? 1 : mood;
+	}
+
+	/** Klucz nastroju do tłumaczeń: lazy / curious / energetic. */
+	public String moodKey() {
+		return new String[] {"lazy", "curious", "energetic"}[moodId()];
+	}
+
+	/** Mnożnik nagród (więź i monety): leniwy mniej, energiczny więcej. */
+	private float moodMul() {
+		return new float[] {0.8f, 1.15f, 1.3f}[moodId()];
+	}
+
+	private void moodTick(float dt) {
+		moodT -= dt;
+		if (moodT > 0f) {
+			return;
+		}
+		int old = mood;
+		int next = rng.nextInt(3);
+		if (next == old) {
+			next = (next + 1 + rng.nextInt(2)) % 3;
+		}
+		mood = next;
+		moodT = 360f + rng.nextFloat() * 300f;
+		if (old >= 0) {
+			say(Component.translatable("minepets.say.mood", data.name,
+				Component.translatable("minepets.mood." + moodKey())), 4f);
+		}
+	}
+
+
 	/** pozycja środka zwierzaka i jego stóp w pikselach GUI */
 	private float x = -1f;
 	private float y;
@@ -894,7 +931,7 @@ public final class PetController {
 			int bw = 12 * c;
 			int x0 = cx - bw / 2;
 			int y0 = gy - 5 * c;
-			int col = k == 0 ? 0xFFB04A3A : 0xFF3C6EB4;
+			int col = Skins.bowlColor(m.bowlSkin, k);
 			float lvl = k == 0 ? m.bowlFood : m.bowlWater;
 			int dark = shade(col, 0.3f);
 			// korpus
@@ -1122,7 +1159,7 @@ public final class PetController {
 		float[] f = fatigue.computeIfAbsent(kind, k -> new float[] {0f, now});
 		f[0] = Math.max(0f, f[0] - (now - f[1]) / 60f);
 		f[1] = now;
-		float xp = base / (1f + 0.35f * f[0]);
+		float xp = base * moodMul() / (1f + 0.35f * f[0]);
 		f[0] += 1f;
 		if (xp >= 1f) {
 			Particle tp = new Particle();
@@ -1145,7 +1182,7 @@ public final class PetController {
 		float[] f = fatigue.computeIfAbsent("c_" + kind, k -> new float[] {0f, now});
 		f[0] = Math.max(0f, f[0] - (now - f[1]) / 60f);
 		f[1] = now;
-		float amount = base / (1f + 0.35f * f[0]);
+		float amount = base * moodMul() / (1f + 0.35f * f[0]);
 		f[0] += 1f;
 		int whole = PetManager.get().addCoins(amount);
 		if (whole > 0) {
@@ -1156,7 +1193,7 @@ public final class PetController {
 			tp.life = 1.2f;
 			tp.grav = 0f;
 			tp.text = "+" + whole + "\u00a2";
-			tp.textColor = 0xFF7FE07F;
+			tp.textColor = 0xFFFFD21F;
 			particles.add(tp);
 		}
 	}
@@ -1428,7 +1465,7 @@ public final class PetController {
 				say(Component.translatable("minepets.say.dirty", data.name), 4f);
 			}
 		}
-		if (data.wander && PetManager.get().count() > 1 && !modeActive() && rng.nextFloat() < 0.3f) {
+		if (data.wander && PetManager.get().count() > 1 && !modeActive() && rng.nextFloat() < (moodId() == 1 ? 0.45f : 0.3f)) {
 			PetController other = PetManager.get().randomOther(this);
 			if (other != null && other.canPlay()) {
 				partner = other;
@@ -1440,7 +1477,8 @@ public final class PetController {
 			}
 		}
 		float r = rng.nextFloat();
-		if (data.wander && r < 0.55f) {
+		float walkP = new float[] {0.25f, 0.55f, 0.8f}[moodId()];
+		if (data.wander && r < walkP) {
 			float half = data.size * 0.6f;
 			for (int i = 0; i < 6; i++) {
 				targetX = half + rng.nextFloat() * Math.max(1f, w - 2f * half);
@@ -1449,7 +1487,7 @@ public final class PetController {
 				}
 			}
 			setState(State.WALK);
-		} else if (r < 0.8f) {
+		} else if (r < walkP + (moodId() == 0 ? 0.45f : 0.25f)) {
 			sitDur = 4f + rng.nextFloat() * 6f;
 			setState(State.SIT);
 		} else {
@@ -1485,12 +1523,13 @@ public final class PetController {
 		running = false;
 
 		// --- potrzeby ---
+		moodTick(dt);
 		data.hunger = Math.max(0f, data.hunger - dt / 75f);
 		data.happiness = Math.max(0f, data.happiness - dt / (data.hunger < 20f ? 45f : 120f));
 		if (state == State.SLEEP) {
 			data.energy = Math.min(100f, data.energy + dt * 2f);
 		} else {
-			data.energy = Math.max(0f, data.energy - dt / 90f);
+			data.energy = Math.max(0f, data.energy - dt * new float[] {0.7f, 1f, 1.4f}[moodId()] / 90f);
 		}
 
 		stateTime += dt;
@@ -1502,7 +1541,7 @@ public final class PetController {
 		// zabawa: spada z czasem, rośnie, gdy zwierzak się bawi (pościg, aport, berek, sztuczki)
 		boolean playing = state == State.CHASE || state == State.FETCH_GO || state == State.FETCH_BACK
 			|| state == State.SOCIAL_GO || state == State.FLEE || state == State.TRICK;
-		data.fun = playing ? Math.min(100f, data.fun + dt * 4f) : Math.max(0f, data.fun - dt / 100f);
+		data.fun = playing ? Math.min(100f, data.fun + dt * 4f) : Math.max(0f, data.fun - dt * (moodId() == 2 ? 1.5f : 1f) / 100f);
 		if (data.fun < 20f) {
 			data.happiness = Math.max(0f, data.happiness - dt / 200f);
 		}
@@ -1592,7 +1631,7 @@ public final class PetController {
 					setState(State.IDLE);
 				} else {
 					dir = dx > 0f ? 1 : -1;
-					x += dir * Math.min(45f * (data.size / 56f) * dt, Math.abs(dx));
+					x += dir * Math.min(45f * new float[] {0.7f, 1f, 1.35f}[moodId()] * (data.size / 56f) * dt, Math.abs(dx));
 					moving = true;
 				}
 				break;
@@ -1629,7 +1668,7 @@ public final class PetController {
 				} else if (wantsChase()) {
 					setState(State.CHASE);
 				} else if (stateTime > sitDur) {
-					if (data.energy < 50f && rng.nextFloat() < 0.5f) {
+					if (data.energy < (moodId() == 0 ? 75f : 50f) && rng.nextFloat() < 0.5f) {
 						startSleep();
 					} else {
 						setState(State.IDLE);
@@ -2419,6 +2458,10 @@ public final class PetController {
 	}
 
 	private int bedColor() {
+		int skin = PetManager.get().main().bedSkin;
+		if (skin > 0) {
+			return Skins.bedColor(skin);
+		}
 		return BED_COLORS[Math.floorMod(data.bedColor, BED_COLORS.length)];
 	}
 

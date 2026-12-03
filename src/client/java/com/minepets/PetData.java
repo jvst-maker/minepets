@@ -69,6 +69,14 @@ public final class PetData {
 	public float coinFrac = 0f;
 	/** kupione warianty w formacie "gatunek:wariant" */
 	public java.util.List<String> ownedVariants = new java.util.ArrayList<>();
+	/** codzienna nagroda: dzień (epoch day) ostatniego odebrania i długość serii dni z rzędu */
+	public long lastDailyDay = 0;
+	public int dailyStreak = 0;
+	/** kupione skórki posłania i misek w formacie "bed:gold" / "bowl:iron" */
+	public java.util.List<String> ownedSkins = new java.util.ArrayList<>();
+	/** wybrana skórka posłania i misek (0 = klasyczna) */
+	public int bedSkin = 0;
+	public int bowlSkin = 0;
 	/** w deszczu pojawia się daszek, pod który chowają się zwierzaki */
 	public boolean rainShelter = true;
 	public boolean visible = true;
@@ -103,6 +111,9 @@ public final class PetData {
 		reactions = m.reactions;
 		autoEat = m.autoEat;
 		ownedVariants = m.ownedVariants;
+		ownedSkins = m.ownedSkins;
+		bedSkin = m.bedSkin;
+		bowlSkin = m.bowlSkin;
 		bondEnabled = m.bondEnabled;
 		speciesXp = m.speciesXp;
 		unlocked = m.unlocked;

@@ -289,6 +289,42 @@ public final class PetManager {
 		return idx <= 0 || main.ownedVariants.contains(t.id + ":" + PetVariants.id(t, idx));
 	}
 
+	private long dailyNextCheck = 0;
+
+	/** Dzienna nagroda: 30 monet za pierwsze wejście danego dnia, +15 za każdy dzień serii (max 120 od 7. dnia). */
+	private void dailyCheck() {
+		long now = System.currentTimeMillis();
+		if (now < dailyNextCheck) {
+			return;
+		}
+		dailyNextCheck = now + 30000L;
+		long today = java.time.LocalDate.now().toEpochDay();
+		if (main.lastDailyDay == today) {
+			return;
+		}
+		main.dailyStreak = main.lastDailyDay == today - 1 ? main.dailyStreak + 1 : 1;
+		main.lastDailyDay = today;
+		int day = Math.min(main.dailyStreak, 7);
+		int got = addCoins(30 + 15 * (day - 1));
+		save();
+		pets.get(0).shout(net.minecraft.network.chat.Component.translatable("minepets.say.daily", got, main.dailyStreak));
+	}
+
+	public boolean ownsSkin(int mode, int idx) {
+		return idx <= 0 || main.ownedSkins.contains((mode == 1 ? "bed:" : "bowl:") + Skins.ids(mode)[idx]);
+	}
+
+	public boolean buySkin(int mode, int idx) {
+		int p = Skins.price(mode, idx);
+		if (ownsSkin(mode, idx) || main.coins < p) {
+			return false;
+		}
+		main.coins -= p;
+		main.ownedSkins.add((mode == 1 ? "bed:" : "bowl:") + Skins.ids(mode)[idx]);
+		save();
+		return true;
+	}
+
 	/** Kupuje wariant. Zwraca true, gdy się udało. */
 	public boolean buy(PetType t, int idx) {
 		int p = price(t, idx);
@@ -787,6 +823,7 @@ public final class PetManager {
 		int w = g.guiWidth();
 		int h = g.guiHeight();
 		tick(w, h);
+		dailyCheck();
 
 		if (backLayer) {
 			// tylko zwierzaki schowane za paskiem szybkiego dostępu
