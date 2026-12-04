@@ -77,6 +77,8 @@ public final class PetData {
 	/** kupione skórki posłania i misek w formacie "bed:gold" / "bowl:iron" */
 	public java.util.List<String> ownedSkins = new java.util.ArrayList<>();
 	/** wybrana skórka posłania i misek (0 = klasyczna) */
+	/** które meble stoją na ekranie (bity: 1 drapak, 2 pudło, 4 basen z piłkami) */
+	public int furnOn = 0;
 	public int bedSkin = 0;
 	public int bowlSkin = 0;
 	/** w deszczu pojawia się daszek, pod który chowają się zwierzaki */

@@ -42,7 +42,7 @@ public class PetScreen extends Screen {
 	private int warpY;
 	/** 0 = warianty petów, 1 = skórki posłania, 2 = skórki misek */
 	private int shopMode = 0;
-	private static final String[] SHOP_MODES = {"pets", "bed", "bowl"};
+	private static final String[] SHOP_MODES = {"pets", "bed", "bowl", "furn"};
 	/** wybrana kategoria przycisków: 0 Zabawy, 1 Opieka (pamiętana między otwarciami) */
 	private static int category;
 	private boolean spongeHeld;
@@ -338,7 +338,34 @@ public class PetScreen extends Screen {
 	}
 
 	private int shopCount() {
-		return shopMode == 0 ? PetVariants.ids(shopType).length : Skins.ids(shopMode).length;
+		return shopMode == 0 ? PetVariants.ids(shopType).length : shopMode == 3 ? 3 : Skins.ids(shopMode).length;
+	}
+
+	private void buildFurnShop(int lx, int rx, int y, int colW) {
+		PetData m = mgr.main();
+		for (int i = 0; i < 3; i++) {
+			final int idx = i;
+			int bx = (i % 2 == 0) ? lx : rx;
+			int by = y + 24 + (i / 2) * 24;
+			Component name = Tr.t("minepets.furn." + Skins.FURN[i]);
+			boolean owned = mgr.ownsFurn(i);
+			boolean placed = (m.furnOn & (1 << i)) != 0;
+			Component label = !owned ? Tr.t("minepets.shop.buy", name, Skins.FURN_PRICE[i])
+				: placed ? Component.literal("> ").append(name) : name;
+			addRenderableWidget(Button.builder(label, b -> {
+				if (!mgr.ownsFurn(idx)) {
+					if (!mgr.buyFurn(idx)) {
+						pet.shout(Tr.t("minepets.say.nocoins"));
+						return;
+					}
+					pet.shout(Tr.t("minepets.say.bought", name));
+				} else {
+					m.furnOn ^= 1 << idx;
+					mgr.save();
+				}
+				rebuildWidgets();
+			}).bounds(bx, by, colW, 20).build());
+		}
 	}
 
 	private void buildSkinShop(int lx, int rx, int y, int colW) {
@@ -382,9 +409,13 @@ public class PetScreen extends Screen {
 	private void buildShop(int lx, int rx, int y, int colW) {
 		addRenderableWidget(Button.builder(Tr.t("minepets.shop.mode",
 			Tr.t("minepets.shop.mode." + SHOP_MODES[shopMode])), b -> {
-			shopMode = (shopMode + 1) % 3;
+			shopMode = (shopMode + 1) % 4;
 			rebuildWidgets();
 		}).bounds(lx, y, colW, 20).build());
+		if (shopMode == 3) {
+			buildFurnShop(lx, rx, y, colW);
+			return;
+		}
 		if (shopMode != 0) {
 			buildSkinShop(lx, rx, y, colW);
 			return;
@@ -897,7 +928,7 @@ public class PetScreen extends Screen {
 	}
 
 	private int flagY(int i) {
-		return PANEL_Y + 2 + i * (Flags.H + 6);
+		return PANEL_Y + 2 + i * (Flags.H + 5);
 	}
 
 	/** Pionowa kolumna flag po prawej stronie panelu: kliknięcie zmienia język moda. */
@@ -908,9 +939,9 @@ public class PetScreen extends Screen {
 			int fy = flagY(i);
 			boolean hover = mouseX >= fx && mouseX < fx + Flags.W && mouseY >= fy && mouseY < fy + Flags.H;
 			if (i == active) {
-				g.fill(fx - 3, fy - 3, fx + Flags.W + 3, fy + Flags.H + 3, 0xFFFFD21F);
+				g.fill(fx - 2, fy - 2, fx + Flags.W + 2, fy + Flags.H + 2, 0xFFFFD21F);
 			} else if (hover) {
-				g.fill(fx - 3, fy - 3, fx + Flags.W + 3, fy + Flags.H + 3, 0xFFB0B0B0);
+				g.fill(fx - 2, fy - 2, fx + Flags.W + 2, fy + Flags.H + 2, 0xFFB0B0B0);
 			}
 			Flags.draw(g, Tr.CODES[i], fx, fy);
 			if (hover) {
@@ -956,6 +987,15 @@ public class PetScreen extends Screen {
 	}
 
 	private String stateText() {
+		if (pet.furnState() >= 0) {
+			return Tr.t("minepets.state.furn." + Skins.FURN[pet.furnState()]).getString();
+		}
+		if (pet.isDigging()) {
+			return Tr.t("minepets.state.dig").getString();
+		}
+		if (pet.isMusicDancing()) {
+			return Tr.t("minepets.state.music").getString();
+		}
 		if (pet.isGrabbing()) {
 			return Tr.t("minepets.state.grab", Math.round(pet.grabProgress() * 100f)).getString();
 		}

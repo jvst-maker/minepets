@@ -198,6 +198,218 @@ public final class PetController {
 	private long lastOutfitNanos;
 	private float sitBlend;
 	private int trickKind;
+	/** taniec do muzyki z szafy grającej (bez nagród, trwa, dopóki gra płyta) */
+	private boolean musicDance = false;
+	/** kopanie skarbu (stan TRICK z flagą): po 3,5 s zwierzak coś wykopuje i dostajesz monety */
+	private boolean digging = false;
+	private float digCd = 120f;
+
+	// --- meble w scenie: 0 drapak, 1 kartonowe pudło, 2 basen z piłkami ---
+	private int furnUse = -1;
+	private int furnGo = -1;
+	private float furnCd = 60f;
+	private float furnFx = 0f;
+
+	public int furnState() {
+		return state == State.TRICK ? furnUse : -1;
+	}
+
+	/** Jak bardzo gatunek lubi (drapak, pudło, basen): 0 = nigdy, 3 = ulubione. */
+	private static int[] furnPref(PetType t) {
+		switch (t) {
+			case CAT:
+			case OCELOT:
+				return new int[] {3, 3, 1};
+			case WOLF:
+				return new int[] {0, 1, 3};
+			case FOX:
+				return new int[] {0, 2, 2};
+			case RABBIT:
+			case HAMSTER:
+				return new int[] {0, 3, 2};
+			case PARROT:
+				return new int[] {3, 1, 1};
+			case CHICKEN:
+				return new int[] {1, 2, 2};
+			case PIG:
+				return new int[] {0, 1, 3};
+			default:
+				return new int[] {0, 1, 2};
+		}
+	}
+
+	private float furnWidth(int i) {
+		return new int[] {14, 24, 32}[i] * bedCell();
+	}
+
+	private float furnX(int i) {
+		float f = new float[] {0.60f, 0.72f, 0.88f}[i];
+		if (PetManager.get().main().bedX >= 0.5f) {
+			f = 1f - f;
+		}
+		float half = furnWidth(i) / 2f;
+		return Math.max(half, Math.min(Math.max(half, lastW - half), f * lastW));
+	}
+
+	private float furnTargetX(int i) {
+		float fx = furnX(i);
+		if (i != 0) {
+			return fx;
+		}
+		int side = x < fx ? -1 : 1;
+		float half = data.size * 0.6f;
+		return Math.max(half, Math.min(lastW - half, fx + side * (3f * bedCell() + 0.45f * data.size)));
+	}
+
+	private int pickFurniture() {
+		int on = PetManager.get().main().furnOn;
+		int[] w = furnPref(data.petType());
+		int total = 0;
+		for (int i = 0; i < 3; i++) {
+			if ((on & (1 << i)) != 0) {
+				total += w[i];
+			}
+		}
+		if (total <= 0) {
+			return -1;
+		}
+		int r = rng.nextInt(total);
+		for (int i = 0; i < 3; i++) {
+			if ((on & (1 << i)) != 0) {
+				r -= w[i];
+				if (r < 0) {
+					return i;
+				}
+			}
+		}
+		return -1;
+	}
+
+	private void beginFurn() {
+		int f = furnGo;
+		furnGo = -1;
+		float fx = furnX(f);
+		setState(State.TRICK);
+		furnUse = f;
+		furnFx = fx;
+		if (f == 0) {
+			dir = x < fx ? 1 : -1;
+		}
+	}
+
+	private void finishFurn() {
+		boolean love = furnPref(data.petType())[furnUse] >= 3;
+		data.happiness = Math.min(100f, data.happiness + (love ? 8f : 4f));
+		if (love) {
+			say(Tr.t("minepets.say.furnlove", data.name), 3.5f);
+			spawnHeart();
+			spawnHeart();
+		}
+		play(data.petType().soundHappy, 1.2f, 0.5f);
+		setState(State.HAPPY);
+	}
+
+	private static final int[] BALL_COLS = {0xFFE04040, 0xFFF0C030, 0xFF3C80E0, 0xFF40B060, 0xFFE070B0};
+
+	private void furnFill(GuiGraphics g, int x0, int gy, int c, float cx, float cy, float cw, float ch, int col) {
+		g.fill(x0 + Math.round(cx * c), gy - Math.round(cy * c), x0 + Math.round((cx + cw) * c), gy - Math.round((cy - ch) * c), col);
+	}
+
+	/** Tył mebli (rysowany PRZED zwierzakami). */
+	void drawFurnBack(GuiGraphics g, int h) {
+		int on = PetManager.get().main().furnOn;
+		if (on == 0 || lastW <= 0) {
+			return;
+		}
+		int c = bedCell();
+		int gy = Math.round(h - data.groundOffset);
+		if ((on & 1) != 0) {
+			int x0 = Math.round(furnX(0) - 7f * c);
+			furnFill(g, x0, gy, c, 0, 2, 14, 2, 0xFF8A6A44);
+			furnFill(g, x0, gy, c, 0, 2, 14, 0.7f, 0xFFA98258);
+			furnFill(g, x0, gy, c, 5, 20, 4, 18, 0xFFD8C08A);
+			for (int k = 0; k < 9; k++) {
+				furnFill(g, x0, gy, c, 5, 3 + 2 * k, 4, 1, 0xFFB89A62);
+			}
+			furnFill(g, x0, gy, c, 1, 23, 12, 3, 0xFF8A6A44);
+			furnFill(g, x0, gy, c, 1, 23, 12, 1, 0xFFA98258);
+			furnFill(g, x0, gy, c, 11, 20, 0.5f, 6, 0xFF6A6A6A);
+			furnFill(g, x0, gy, c, 10, 14, 3, 3, 0xFFD04040);
+		}
+		if ((on & 2) != 0) {
+			int x0 = Math.round(furnX(1) - 12f * c);
+			furnFill(g, x0, gy, c, 0, 14, 24, 14, 0xFF4A3220);
+			furnFill(g, x0, gy, c, -2, 17, 5, 2, 0xFFB8854A);
+			furnFill(g, x0, gy, c, 21, 17, 5, 2, 0xFFB8854A);
+		}
+		if ((on & 4) != 0) {
+			int x0 = Math.round(furnX(2) - 16f * c);
+			furnFill(g, x0, gy, c, 0, 10, 32, 8, 0xFF2D5C8F);
+			for (int r = 0; r < 2; r++) {
+				for (int k = 0; k < 10; k++) {
+					furnFill(g, x0, gy, c, 1 + 3 * k + (r % 2), 10 - 2 * r, 3, 3, BALL_COLS[(k * 7 + r * 3) % 5]);
+				}
+			}
+		}
+	}
+
+	/** Przód mebli (po zwierzakach: zwierzak wygląda, jakby siedział w środku). */
+	void drawFurnFront(GuiGraphics g, int h) {
+		int on = PetManager.get().main().furnOn;
+		if (on == 0 || lastW <= 0) {
+			return;
+		}
+		int c = bedCell();
+		int gy = Math.round(h - data.groundOffset);
+		if ((on & 2) != 0) {
+			int x0 = Math.round(furnX(1) - 12f * c);
+			furnFill(g, x0, gy, c, 0, 9, 24, 9, 0xFFC8955A);
+			furnFill(g, x0, gy, c, 0, 9, 24, 1, 0xFFE0B070);
+			furnFill(g, x0, gy, c, 0, 9, 1, 9, 0xFFA9783F);
+			furnFill(g, x0, gy, c, 23, 9, 1, 9, 0xFFA9783F);
+			furnFill(g, x0, gy, c, 10, 9, 4, 5, 0xFFE6D2A0);
+		}
+		if ((on & 4) != 0) {
+			int x0 = Math.round(furnX(2) - 16f * c);
+			for (int k = 0; k < 10; k++) {
+				furnFill(g, x0, gy, c, 1 + 3 * k, 7, 3, 3, BALL_COLS[(k * 3 + 1) % 5]);
+			}
+			furnFill(g, x0, gy, c, 0, 5, 32, 5, 0xFF3A6EA5);
+			furnFill(g, x0, gy, c, 0, 5, 32, 1, 0xFF5A8EC5);
+		}
+	}
+
+	private void furnTick(float dt) {
+		int f = furnUse;
+		data.fun = Math.min(100f, data.fun + dt * 3f);
+		data.happiness = Math.min(100f, data.happiness + dt * 0.5f);
+		boolean tick4 = ((int) (stateTime * 4f)) != ((int) ((stateTime - dt) * 4f));
+		if (f == 0 && tick4) {
+			play("block.wool.hit", 1.2f + rng.nextFloat() * 0.3f, 0.3f);
+			Particle p = new Particle();
+			p.x = furnFx + (rng.nextFloat() - 0.5f) * 6f;
+			p.y = y - liftCur - 0.3f * data.size;
+			p.vx = (rng.nextFloat() - 0.5f) * 30f;
+			p.vy = -20f - rng.nextFloat() * 20f;
+			p.life = 0.5f;
+			p.color = 0xFFD8C08A;
+			particles.add(p);
+		} else if (f == 1 && ((int) (stateTime * 0.5f)) != ((int) ((stateTime - dt) * 0.5f))) {
+			spawnHeart();
+		} else if (f == 2 && tick4) {
+			Particle p = new Particle();
+			p.x = furnFx + (rng.nextFloat() - 0.5f) * 0.5f * data.size;
+			p.y = y - liftCur - 0.1f * data.size;
+			p.vx = (rng.nextFloat() - 0.5f) * 50f;
+			p.vy = -50f - rng.nextFloat() * 40f;
+			p.life = 0.6f;
+			p.color = BALL_COLS[rng.nextInt(BALL_COLS.length)];
+			particles.add(p);
+		}
+		if (stateTime > new float[] {5f, 10f, 7f}[f]) {
+			finishFurn();
+		}
+	}
 
 	// zabawa z innymi zwierzakami
 	private PetController partner;
@@ -1332,9 +1544,83 @@ public final class PetController {
 			return false;
 		}
 		trickKind = kind;
+		musicDance = false;
+		digging = false;
+		furnUse = -1;
 		play(data.petType().soundHappy, 1.2f, 0.6f);
 		setState(State.TRICK);
 		return true;
+	}
+
+	public boolean isDigging() {
+		return digging && state == State.TRICK;
+	}
+
+	private void startDig() {
+		digging = false;
+		furnGo = -1;
+		setState(State.TRICK);
+		digging = true;
+		digCd = 360f + rng.nextFloat() * 240f;
+		play(data.petType().soundHappy, 1.0f, 0.4f);
+	}
+
+	private void spawnDirt() {
+		float mx = x + dir * 0.5f * data.size;
+		float my = y - liftCur - 0.03f * data.size;
+		int[] cols = {0xFF6B4A2B, 0xFF8B6B3F, 0xFF4E3620};
+		for (int i = 0; i < 5; i++) {
+			Particle p = new Particle();
+			p.x = mx + (rng.nextFloat() - 0.5f) * 8f;
+			p.y = my;
+			p.vx = (rng.nextFloat() - 0.5f) * 50f + dir * 18f;
+			p.vy = -40f - rng.nextFloat() * 40f;
+			p.life = 0.5f + rng.nextFloat() * 0.3f;
+			p.color = cols[rng.nextInt(cols.length)];
+			particles.add(p);
+		}
+	}
+
+	/** Losuje znalezisko: kość (częste), samorodek, szmaragd, diament (bardzo rzadki). */
+	private void finishDig() {
+		float r = rng.nextFloat();
+		String tier;
+		float amount;
+		if (r < 0.60f) {
+			tier = "common";
+			amount = 2f + rng.nextInt(2);
+		} else if (r < 0.90f) {
+			tier = "uncommon";
+			amount = 5f + rng.nextInt(4);
+		} else if (r < 0.99f) {
+			tier = "rare";
+			amount = 15f + rng.nextInt(11);
+		} else {
+			tier = "jackpot";
+			amount = 50f;
+		}
+		addCoins("dig", amount);
+		say(Tr.t("minepets.say.dig", data.name, Tr.t("minepets.dig." + tier)), 4f);
+		play(data.petType().soundHappy, 1.3f, 0.6f);
+		spawnHeart();
+		setState(State.HAPPY);
+	}
+
+	public boolean isMusicDancing() {
+		return musicDance && state == State.TRICK;
+	}
+
+	/** Wywoływane co klatkę, gdy gra płyta: wolny zwierzak zaczyna tańczyć. */
+	void danceToMusic() {
+		if (musicDance || digging || furnUse >= 0 || modeActive() || grabbing) {
+			return;
+		}
+		if (!(state == State.IDLE || state == State.WALK || state == State.SIT || state == State.HAPPY)) {
+			return;
+		}
+		trickKind = 2;
+		setState(State.TRICK);
+		musicDance = true;
 	}
 
 	/** Południe: zwierzak ziewa i przeciąga się. */
@@ -1462,6 +1748,14 @@ public final class PetController {
 
 	private void setState(State s) {
 		state = s;
+		if (s != State.TRICK) {
+			musicDance = false;
+			digging = false;
+			furnUse = -1;
+		}
+		if (s != State.WALK && s != State.TRICK) {
+			furnGo = -1;
+		}
 		stateTime = 0f;
 		if (s != State.POOL_IN && s != State.POOL_OUT && s != State.BATH) {
 			jumpLift = 0f;
@@ -1563,6 +1857,20 @@ public final class PetController {
 				say(Tr.t("minepets.say.dirty", data.name), 4f);
 			}
 		}
+		if (data.wander && !modeActive() && !grabbing && digCd <= 0f && data.hunger > 25f && rng.nextFloat() < 0.5f) {
+			startDig();
+			return;
+		}
+		if (data.wander && !modeActive() && !grabbing && furnCd <= 0f && PetManager.get().main().furnOn != 0 && rng.nextFloat() < 0.4f) {
+			int f = pickFurniture();
+			furnCd = 90f + rng.nextFloat() * 90f;
+			if (f >= 0) {
+				targetX = furnTargetX(f);
+				setState(State.WALK);
+				furnGo = f;
+				return;
+			}
+		}
 		if (data.wander && PetManager.get().count() > 1 && !modeActive() && rng.nextFloat() < (moodId() == 1 ? 0.45f : 0.3f)) {
 			PetController other = PetManager.get().randomOther(this);
 			if (other != null && other.canPlay()) {
@@ -1623,6 +1931,8 @@ public final class PetController {
 		// --- potrzeby ---
 		moodTick(dt);
 		grabCd -= dt;
+		digCd -= dt;
+		furnCd -= dt;
 		playCoinCd -= dt;
 		data.hunger = Math.max(0f, data.hunger - dt / 75f);
 		data.happiness = Math.max(0f, data.happiness - dt / (data.hunger < 20f ? 45f : 120f));
@@ -1728,7 +2038,11 @@ public final class PetController {
 				if (shouldFetch()) {
 					setState(State.FETCH_GO);
 				} else if (Math.abs(dx) < 4f) {
-					setState(State.IDLE);
+					if (furnGo >= 0) {
+						beginFurn();
+					} else {
+						setState(State.IDLE);
+					}
 				} else {
 					dir = dx > 0f ? 1 : -1;
 					x += dir * Math.min(45f * new float[] {0.7f, 1f, 1.35f}[moodId()] * (data.size / 56f) * dt, Math.abs(dx));
@@ -2159,13 +2473,32 @@ public final class PetController {
 				}
 				break;
 			case TRICK:
+				if (furnUse >= 0) {
+					furnTick(dt);
+					break;
+				}
+				if (digging) {
+					if (((int) (stateTime * 6f)) != ((int) ((stateTime - dt) * 6f))) {
+						spawnDirt();
+						play("block.gravel.hit", 0.9f + rng.nextFloat() * 0.3f, 0.35f);
+					}
+					if (stateTime > 3.5f) {
+						finishDig();
+					}
+					break;
+				}
 				if (trickKind == 2 && ((int) (stateTime * 2.5f)) != ((int) ((stateTime - dt) * 2.5f))) {
 					dir = -dir;
 				}
 				if (((int) (stateTime * 2f)) != ((int) ((stateTime - dt) * 2f))) {
 					spawnHeart();
 				}
-				if (stateTime > 2.4f) {
+				if (musicDance) {
+					data.fun = Math.min(100f, data.fun + dt * 1.5f);
+					if (!PetManager.get().musicPlaying()) {
+						setState(State.IDLE);
+					}
+				} else if (stateTime > 2.4f) {
 					data.happiness = Math.min(100f, data.happiness + 5f);
 					addBond("trick", 3f);
 					addCoins("trick", 0.2f);
@@ -2326,6 +2659,9 @@ public final class PetController {
 			float frac = 0.30f + 0.15f * (float) Math.sin(stateTime * 1.3f);
 			float feetY = (h - 22f) + (1f - frac) * bbHc * data.size;
 			liftTarget = ground - feetY;
+		}
+		if (furnUse >= 0 && state == State.TRICK) {
+			liftTarget = furnUse == 1 ? 2f * bedCell() : furnUse == 2 ? 3f * bedCell() : 0f;
 		}
 		float liftStep = 70f * dt;
 		liftCur += Math.max(-liftStep, Math.min(liftStep, liftTarget - liftCur));
@@ -2990,7 +3326,10 @@ public final class PetController {
 			hop = -Math.abs((float) Math.sin(stateTime * 5f)) * 0.03f * px;
 		}
 		if (state == State.TRICK) {
-			hop = trickKind == 1 ? -Math.abs((float) Math.sin(stateTime * 5f)) * 0.5f * px
+			hop = furnUse >= 0 ? (furnUse == 0 ? -Math.abs((float) Math.sin(stateTime * 9f)) * 0.05f * px
+				: furnUse == 2 ? -Math.abs((float) Math.sin(stateTime * 6f)) * 0.1f * px : 0f)
+				: digging ? -Math.abs((float) Math.sin(stateTime * 12f)) * 0.04f * px
+				: trickKind == 1 ? -Math.abs((float) Math.sin(stateTime * 5f)) * 0.5f * px
 				: -Math.abs((float) Math.sin(stateTime * 10f)) * 0.1f * px;
 		}
 		if (state == State.CHASE && pounceT > 0f) {

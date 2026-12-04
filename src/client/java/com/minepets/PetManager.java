@@ -320,6 +320,22 @@ public final class PetManager {
 		selected().shout(Tr.t("minepets.say.daily", got, main.dailyStreak));
 	}
 
+	public boolean ownsFurn(int i) {
+		return main.ownedSkins.contains("furn:" + Skins.FURN[i]);
+	}
+
+	public boolean buyFurn(int i) {
+		int p = Skins.FURN_PRICE[i];
+		if (ownsFurn(i) || main.coins < p) {
+			return false;
+		}
+		main.coins -= p;
+		main.ownedSkins.add("furn:" + Skins.FURN[i]);
+		main.furnOn |= 1 << i;
+		save();
+		return true;
+	}
+
 	public boolean ownsSkin(int mode, int idx) {
 		return idx <= 0 || main.ownedSkins.contains((mode == 1 ? "bed:" : "bowl:") + Skins.ids(mode)[idx]);
 	}
@@ -409,11 +425,57 @@ public final class PetManager {
 				pets.get(i).data.copySharedFrom(main);
 			}
 			watchWorld(dt);
+			scanJukebox(dt);
+			if (music) {
+				for (PetController p : pets) {
+					p.danceToMusic();
+				}
+			}
 			updateRain(dt, w, h);
 		}
 		for (PetController p : pets) {
 			p.frame(w, h);
 		}
+	}
+
+	private boolean music = false;
+	private float musicScan = 0f;
+
+	/** Czy w pobliżu (do 24 bloków) gra płyta w szafie grającej. */
+	public boolean musicPlaying() {
+		return music;
+	}
+
+	private void scanJukebox(float dt) {
+		musicScan -= dt;
+		if (musicScan > 0f) {
+			return;
+		}
+		musicScan = 1f;
+		Minecraft mc = Minecraft.getInstance();
+		boolean found = false;
+		if (mc.level != null && mc.player != null) {
+			int pcx = mc.player.chunkPosition().x;
+			int pcz = mc.player.chunkPosition().z;
+			double max2 = 24.0 * 24.0;
+			outer:
+			for (int cx = pcx - 2; cx <= pcx + 2; cx++) {
+				for (int cz = pcz - 2; cz <= pcz + 2; cz++) {
+					var chunk = mc.level.getChunkSource().getChunkNow(cx, cz);
+					if (chunk == null) {
+						continue;
+					}
+					for (var be : chunk.getBlockEntities().values()) {
+						if (be instanceof net.minecraft.world.level.block.entity.JukeboxBlockEntity jb && jb.isRecordPlaying()
+							&& be.getBlockPos().distSqr(mc.player.blockPosition()) <= max2) {
+							found = true;
+							break outer;
+						}
+					}
+				}
+			}
+		}
+		music = found;
 	}
 
 	private void watchWorld(float dt) {
@@ -846,6 +908,7 @@ public final class PetManager {
 		if (main.bedEnabled) {
 			pets.get(0).drawBed(g, h);
 		}
+		pets.get(0).drawFurnBack(g, h);
 		drawTubBack(g, h);
 		for (PetController p : pets) {
 			p.renderBody(g, screenOpen, false);
@@ -853,6 +916,7 @@ public final class PetManager {
 		if (main.bedEnabled) {
 			pets.get(0).drawBedFront(g, h);
 		}
+		pets.get(0).drawFurnFront(g, h);
 		drawTubFront(g, h);
 		pets.get(0).drawBowls(g, h);
 		for (PetController p : pets) {

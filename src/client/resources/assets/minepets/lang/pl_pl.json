@@ -278,5 +278,20 @@
 	"minepets.say.grab": "%s: Mam twój kursor!",
 	"minepets.say.grabfree": "%s: Dobra, puszczam!",
 	"minepets.daily.tip": "Odbierz nagrodę dzienną: +%s monet (seria: %s)",
-	"minepets.daily.done": "Nagroda odebrana. Jutro: +%s monet"
+	"minepets.daily.done": "Nagroda odebrana. Jutro: +%s monet",
+	"minepets.state.music": "Tańczy do muzyki!",
+	"minepets.state.dig": "Kopie skarb!",
+	"minepets.say.dig": "%s wykopał: %s!",
+	"minepets.dig.common": "kość",
+	"minepets.dig.uncommon": "samorodek złota",
+	"minepets.dig.rare": "szmaragd",
+	"minepets.dig.jackpot": "diament",
+	"minepets.shop.mode.furn": "Meble",
+	"minepets.say.furnlove": "%s uwielbia to miejsce!",
+	"minepets.furn.post": "Drapak",
+	"minepets.state.furn.post": "Drapie drapak",
+	"minepets.furn.box": "Kartonowe pudło",
+	"minepets.state.furn.box": "Odpoczywa w pudle",
+	"minepets.furn.pit": "Basen z piłkami",
+	"minepets.state.furn.pit": "Bawi się w basenie z piłkami"
 }

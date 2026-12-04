@@ -8,7 +8,7 @@ Potrzebujesz JDK 25 i internetu (pobierze Minecrafta, Fabric Loom i Fabric API).
 
     ./gradlew build          (Windows: gradlew.bat build)
 
-Gotowy plik: `build/libs/minepets-5.7.0.jar` (NIE bierz `-sources.jar`).
+Gotowy plik: `build/libs/minepets-6.2.0.jar` (NIE bierz `-sources.jar`).
 Wrzuć go do `mods/` razem z **Fabric Loader >= 0.20.1** i **Fabric API** dla 1.21.11.
 Test w IDE: `./gradlew runClient`.
 

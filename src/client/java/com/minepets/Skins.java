@@ -12,6 +12,9 @@ final class Skins {
 		{0xFF8A8A90, 0xFF6A7A8A}, {0xFFD9A520, 0xFFE0C040}, {0xFF3AC8C0, 0xFF5AE0E8}};
 	private static final int[] BOWL_PRICE = {0, 150, 200, 250, 350, 500};
 
+	static final String[] FURN = {"post", "box", "pit"};
+	static final int[] FURN_PRICE = {250, 150, 400};
+
 	private Skins() {
 	}
 

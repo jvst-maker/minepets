@@ -278,5 +278,20 @@
 	"minepets.say.grab": "%s: ¡Tengo tu cursor!",
 	"minepets.say.grabfree": "%s: ¡Vale, vale, lo suelto!",
 	"minepets.daily.tip": "Recoger la recompensa diaria: +%s monedas (racha: %s)",
-	"minepets.daily.done": "Recompensa recogida. Mañana: +%s monedas"
+	"minepets.daily.done": "Recompensa recogida. Mañana: +%s monedas",
+	"minepets.state.music": "¡Bailando al ritmo de la música!",
+	"minepets.state.dig": "¡Cavando en busca de un tesoro!",
+	"minepets.say.dig": "¡%s desenterró %s!",
+	"minepets.dig.common": "un hueso",
+	"minepets.dig.uncommon": "una pepita de oro",
+	"minepets.dig.rare": "una esmeralda",
+	"minepets.dig.jackpot": "un diamante",
+	"minepets.shop.mode.furn": "Muebles",
+	"minepets.say.furnlove": "¡A %s le encanta!",
+	"minepets.furn.post": "Rascador",
+	"minepets.state.furn.post": "Arañando el rascador",
+	"minepets.furn.box": "Caja de cartón",
+	"minepets.state.furn.box": "Descansando en la caja",
+	"minepets.furn.pit": "Piscina de bolas",
+	"minepets.state.furn.pit": "Jugando en la piscina de bolas"
 }
