@@ -466,7 +466,7 @@ public final class PetManager {
 						continue;
 					}
 					for (var be : chunk.getBlockEntities().values()) {
-						if (be instanceof net.minecraft.world.level.block.entity.JukeboxBlockEntity jb && jb.isRecordPlaying()
+						if (be instanceof net.minecraft.world.level.block.entity.JukeboxBlockEntity jb && jb.getSongPlayer().isPlaying()
 							&& be.getBlockPos().distSqr(mc.player.blockPosition()) <= max2) {
 							found = true;
 							break outer;
