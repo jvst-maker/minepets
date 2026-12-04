@@ -198,11 +198,6 @@ public final class PetController {
 	private long lastOutfitNanos;
 	private float sitBlend;
 	private int trickKind;
-	/** taniec do muzyki z szafy grającej (bez nagród, trwa, dopóki gra płyta) */
-	private boolean musicDance = false;
-	/** kopanie skarbu (stan TRICK z flagą): po 3,5 s zwierzak coś wykopuje i dostajesz monety */
-	private boolean digging = false;
-	private float digCd = 120f;
 
 	// zabawa z innymi zwierzakami
 	private PetController partner;
@@ -1337,81 +1332,9 @@ public final class PetController {
 			return false;
 		}
 		trickKind = kind;
-		musicDance = false;
-		digging = false;
 		play(data.petType().soundHappy, 1.2f, 0.6f);
 		setState(State.TRICK);
 		return true;
-	}
-
-	public boolean isDigging() {
-		return digging && state == State.TRICK;
-	}
-
-	private void startDig() {
-		digging = false;
-		setState(State.TRICK);
-		digging = true;
-		digCd = 360f + rng.nextFloat() * 240f;
-		play(data.petType().soundHappy, 1.0f, 0.4f);
-	}
-
-	private void spawnDirt() {
-		float mx = x + dir * 0.5f * data.size;
-		float my = y - liftCur - 0.03f * data.size;
-		int[] cols = {0xFF6B4A2B, 0xFF8B6B3F, 0xFF4E3620};
-		for (int i = 0; i < 5; i++) {
-			Particle p = new Particle();
-			p.x = mx + (rng.nextFloat() - 0.5f) * 8f;
-			p.y = my;
-			p.vx = (rng.nextFloat() - 0.5f) * 50f + dir * 18f;
-			p.vy = -40f - rng.nextFloat() * 40f;
-			p.life = 0.5f + rng.nextFloat() * 0.3f;
-			p.color = cols[rng.nextInt(cols.length)];
-			particles.add(p);
-		}
-	}
-
-	/** Losuje znalezisko: kość (częste), samorodek, szmaragd, diament (bardzo rzadki). */
-	private void finishDig() {
-		float r = rng.nextFloat();
-		String tier;
-		float amount;
-		if (r < 0.60f) {
-			tier = "common";
-			amount = 2f + rng.nextInt(2);
-		} else if (r < 0.90f) {
-			tier = "uncommon";
-			amount = 5f + rng.nextInt(4);
-		} else if (r < 0.99f) {
-			tier = "rare";
-			amount = 15f + rng.nextInt(11);
-		} else {
-			tier = "jackpot";
-			amount = 50f;
-		}
-		addCoins("dig", amount);
-		say(Tr.t("minepets.say.dig", data.name, Tr.t("minepets.dig." + tier)), 4f);
-		play(data.petType().soundHappy, 1.3f, 0.6f);
-		spawnHeart();
-		setState(State.HAPPY);
-	}
-
-	public boolean isMusicDancing() {
-		return musicDance && state == State.TRICK;
-	}
-
-	/** Wywoływane co klatkę, gdy gra płyta: wolny zwierzak zaczyna tańczyć. */
-	void danceToMusic() {
-		if (musicDance || digging || modeActive() || grabbing) {
-			return;
-		}
-		if (!(state == State.IDLE || state == State.WALK || state == State.SIT || state == State.HAPPY)) {
-			return;
-		}
-		trickKind = 2;
-		setState(State.TRICK);
-		musicDance = true;
 	}
 
 	/** Południe: zwierzak ziewa i przeciąga się. */
@@ -1539,10 +1462,6 @@ public final class PetController {
 
 	private void setState(State s) {
 		state = s;
-		if (s != State.TRICK) {
-			musicDance = false;
-			digging = false;
-		}
 		stateTime = 0f;
 		if (s != State.POOL_IN && s != State.POOL_OUT && s != State.BATH) {
 			jumpLift = 0f;
@@ -1644,10 +1563,6 @@ public final class PetController {
 				say(Tr.t("minepets.say.dirty", data.name), 4f);
 			}
 		}
-		if (data.wander && !modeActive() && !grabbing && digCd <= 0f && data.hunger > 25f && rng.nextFloat() < 0.5f) {
-			startDig();
-			return;
-		}
 		if (data.wander && PetManager.get().count() > 1 && !modeActive() && rng.nextFloat() < (moodId() == 1 ? 0.45f : 0.3f)) {
 			PetController other = PetManager.get().randomOther(this);
 			if (other != null && other.canPlay()) {
@@ -1708,7 +1623,6 @@ public final class PetController {
 		// --- potrzeby ---
 		moodTick(dt);
 		grabCd -= dt;
-		digCd -= dt;
 		playCoinCd -= dt;
 		data.hunger = Math.max(0f, data.hunger - dt / 75f);
 		data.happiness = Math.max(0f, data.happiness - dt / (data.hunger < 20f ? 45f : 120f));
@@ -2245,28 +2159,13 @@ public final class PetController {
 				}
 				break;
 			case TRICK:
-				if (digging) {
-					if (((int) (stateTime * 6f)) != ((int) ((stateTime - dt) * 6f))) {
-						spawnDirt();
-						play("block.gravel.hit", 0.9f + rng.nextFloat() * 0.3f, 0.35f);
-					}
-					if (stateTime > 3.5f) {
-						finishDig();
-					}
-					break;
-				}
 				if (trickKind == 2 && ((int) (stateTime * 2.5f)) != ((int) ((stateTime - dt) * 2.5f))) {
 					dir = -dir;
 				}
 				if (((int) (stateTime * 2f)) != ((int) ((stateTime - dt) * 2f))) {
 					spawnHeart();
 				}
-				if (musicDance) {
-					data.fun = Math.min(100f, data.fun + dt * 1.5f);
-					if (!PetManager.get().musicPlaying()) {
-						setState(State.IDLE);
-					}
-				} else if (stateTime > 2.4f) {
+				if (stateTime > 2.4f) {
 					data.happiness = Math.min(100f, data.happiness + 5f);
 					addBond("trick", 3f);
 					addCoins("trick", 0.2f);
@@ -3091,8 +2990,7 @@ public final class PetController {
 			hop = -Math.abs((float) Math.sin(stateTime * 5f)) * 0.03f * px;
 		}
 		if (state == State.TRICK) {
-			hop = digging ? -Math.abs((float) Math.sin(stateTime * 12f)) * 0.04f * px
-				: trickKind == 1 ? -Math.abs((float) Math.sin(stateTime * 5f)) * 0.5f * px
+			hop = trickKind == 1 ? -Math.abs((float) Math.sin(stateTime * 5f)) * 0.5f * px
 				: -Math.abs((float) Math.sin(stateTime * 10f)) * 0.1f * px;
 		}
 		if (state == State.CHASE && pounceT > 0f) {

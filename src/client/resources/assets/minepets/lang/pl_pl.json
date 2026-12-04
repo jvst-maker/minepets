@@ -278,12 +278,5 @@
 	"minepets.say.grab": "%s: Mam twój kursor!",
 	"minepets.say.grabfree": "%s: Dobra, puszczam!",
 	"minepets.daily.tip": "Odbierz nagrodę dzienną: +%s monet (seria: %s)",
-	"minepets.daily.done": "Nagroda odebrana. Jutro: +%s monet",
-	"minepets.state.music": "Tańczy do muzyki!",
-	"minepets.state.dig": "Kopie skarb!",
-	"minepets.say.dig": "%s wykopał: %s!",
-	"minepets.dig.common": "kość",
-	"minepets.dig.uncommon": "samorodek złota",
-	"minepets.dig.rare": "szmaragd",
-	"minepets.dig.jackpot": "diament"
+	"minepets.daily.done": "Nagroda odebrana. Jutro: +%s monet"
 }

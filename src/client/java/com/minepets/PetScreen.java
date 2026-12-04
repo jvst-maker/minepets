@@ -897,7 +897,7 @@ public class PetScreen extends Screen {
 	}
 
 	private int flagY(int i) {
-		return PANEL_Y + 2 + i * (Flags.H + 5);
+		return PANEL_Y + 2 + i * (Flags.H + 6);
 	}
 
 	/** Pionowa kolumna flag po prawej stronie panelu: kliknięcie zmienia język moda. */
@@ -908,9 +908,9 @@ public class PetScreen extends Screen {
 			int fy = flagY(i);
 			boolean hover = mouseX >= fx && mouseX < fx + Flags.W && mouseY >= fy && mouseY < fy + Flags.H;
 			if (i == active) {
-				g.fill(fx - 2, fy - 2, fx + Flags.W + 2, fy + Flags.H + 2, 0xFFFFD21F);
+				g.fill(fx - 3, fy - 3, fx + Flags.W + 3, fy + Flags.H + 3, 0xFFFFD21F);
 			} else if (hover) {
-				g.fill(fx - 2, fy - 2, fx + Flags.W + 2, fy + Flags.H + 2, 0xFFB0B0B0);
+				g.fill(fx - 3, fy - 3, fx + Flags.W + 3, fy + Flags.H + 3, 0xFFB0B0B0);
 			}
 			Flags.draw(g, Tr.CODES[i], fx, fy);
 			if (hover) {
@@ -956,12 +956,6 @@ public class PetScreen extends Screen {
 	}
 
 	private String stateText() {
-		if (pet.isDigging()) {
-			return Tr.t("minepets.state.dig").getString();
-		}
-		if (pet.isMusicDancing()) {
-			return Tr.t("minepets.state.music").getString();
-		}
 		if (pet.isGrabbing()) {
 			return Tr.t("minepets.state.grab", Math.round(pet.grabProgress() * 100f)).getString();
 		}

@@ -278,12 +278,5 @@
 	"minepets.say.grab": "%s: Поймал твой курсор!",
 	"minepets.say.grabfree": "%s: Ладно, ладно, отпускаю!",
 	"minepets.daily.tip": "Забрать ежедневную награду: +%s монет (серия: %s)",
-	"minepets.daily.done": "Награда получена. Завтра: +%s монет",
-	"minepets.state.music": "Танцует под музыку!",
-	"minepets.state.dig": "Копает клад!",
-	"minepets.say.dig": "%s откопал: %s!",
-	"minepets.dig.common": "кость",
-	"minepets.dig.uncommon": "золотой самородок",
-	"minepets.dig.rare": "изумруд",
-	"minepets.dig.jackpot": "алмаз"
+	"minepets.daily.done": "Награда получена. Завтра: +%s монет"
 }

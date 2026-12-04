@@ -278,12 +278,5 @@
 	"minepets.say.grab": "%s : J'ai ton curseur !",
 	"minepets.say.grabfree": "%s : Bon, bon, je lâche !",
 	"minepets.daily.tip": "Récupérer la récompense quotidienne : +%s pièces (série : %s)",
-	"minepets.daily.done": "Récompense récupérée. Demain : +%s pièces",
-	"minepets.state.music": "Danse sur la musique !",
-	"minepets.state.dig": "Creuse pour trouver un trésor !",
-	"minepets.say.dig": "%s a déterré %s !",
-	"minepets.dig.common": "un os",
-	"minepets.dig.uncommon": "une pépite d'or",
-	"minepets.dig.rare": "une émeraude",
-	"minepets.dig.jackpot": "un diamant"
+	"minepets.daily.done": "Récompense récupérée. Demain : +%s pièces"
 }
