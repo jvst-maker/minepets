@@ -118,6 +118,12 @@ public final class PetData {
 		ownedSkins = m.ownedSkins;
 		bedSkin = m.bedSkin;
 		bowlSkin = m.bowlSkin;
+		furnOn = m.furnOn;
+		coins = m.coins;
+		coinFrac = m.coinFrac;
+		lang = m.lang;
+		lastDailyDay = m.lastDailyDay;
+		dailyStreak = m.dailyStreak;
 		bondEnabled = m.bondEnabled;
 		speciesXp = m.speciesXp;
 		unlocked = m.unlocked;
@@ -141,6 +147,11 @@ public final class PetData {
 			}
 		} catch (Exception e) {
 			System.err.println("[MinePets] Nie udało się wczytać konfiguracji: " + e);
+			// uszkodzonego pliku nie nadpisujemy po cichu: zostaje kopia
+			try {
+				Files.copy(path(), path().resolveSibling("minepets.json.broken-" + System.currentTimeMillis()));
+			} catch (Exception ignored) {
+			}
 		}
 		if (d == null) {
 			d = new PetData();
@@ -177,6 +188,10 @@ public final class PetData {
 	}
 
 	public void save() {
+		if (extras == null) {
+			// to dane dodatkowego zwierzaka: zapisuje wyłącznie PetManager (przez pierwszego), inaczej plik zostałby nadpisany
+			return;
+		}
 		try {
 			lastSeen = System.currentTimeMillis();
 			if (extras != null) {
@@ -184,7 +199,13 @@ public final class PetData {
 					e.lastSeen = lastSeen;
 				}
 			}
-			Files.writeString(path(), GSON.toJson(this));
+			Path tmp = path().resolveSibling("minepets.json.tmp");
+			Files.writeString(tmp, GSON.toJson(this));
+			try {
+				Files.move(tmp, path(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+			} catch (java.nio.file.AtomicMoveNotSupportedException e) {
+				Files.move(tmp, path(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+			}
 		} catch (IOException e) {
 			System.err.println("[MinePets] Nie udało się zapisać konfiguracji: " + e);
 		}

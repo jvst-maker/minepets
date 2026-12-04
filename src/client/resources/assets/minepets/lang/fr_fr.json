@@ -293,5 +293,7 @@
 	"minepets.furn.box": "Carton",
 	"minepets.state.furn.box": "Se détend dans le carton",
 	"minepets.furn.pit": "Piscine à balles",
-	"minepets.state.furn.pit": "Joue dans la piscine à balles"
+	"minepets.state.furn.pit": "Joue dans la piscine à balles",
+	"minepets.shop.owned": "Possédé",
+	"minepets.shop.price": "Prix : %s pièces"
 }

@@ -37,6 +37,14 @@ public class PetScreen extends Screen {
 	private int settingsPage;
 	/** gatunek przeglądany w sklepie */
 	private PetType shopType = PetType.CAT;
+	/** EKSPERYMENT: nowy układ sklepu z podglądem zwierzaka. false = stary układ (siatka przycisków). */
+	private static final boolean NEW_SHOP_LAYOUT = true;
+	private int shopIdx = 0;
+	private int prevLx;
+	private int prevX;
+	private int prevY;
+	private int prevW;
+	private int prevH;
 	private boolean warpValid = false;
 	private int warpX;
 	private int warpY;
@@ -406,7 +414,156 @@ public class PetScreen extends Screen {
 		}
 	}
 
+	private int shopItemCount() {
+		return shopMode == 0 ? PetVariants.ids(shopType).length : shopMode == 3 ? 3 : Skins.ids(shopMode).length;
+	}
+
+	private String shopItemId(int i) {
+		return shopMode == 0 ? PetVariants.ids(shopType)[i] : shopMode == 3 ? Skins.FURN[i] : Skins.ids(shopMode)[i];
+	}
+
+	private Component shopItemName(int i) {
+		String id = shopItemId(i);
+		switch (shopMode) {
+			case 0:
+				return Tr.t("minepets.variant." + shopType.id + "." + id);
+			case 1:
+				return Tr.t("minepets.skin.bed." + id);
+			case 2:
+				return Tr.t("minepets.skin.bowl." + id);
+			default:
+				return Tr.t("minepets.furn." + id);
+		}
+	}
+
+	private boolean shopOwned(int i) {
+		return shopMode == 0 ? mgr.owns(shopType, i) : shopMode == 3 ? mgr.ownsFurn(i) : mgr.ownsSkin(shopMode, i);
+	}
+
+	private int shopPrice(int i) {
+		return shopMode == 0 ? PetManager.price(shopType, i) : shopMode == 3 ? Skins.FURN_PRICE[i] : Skins.price(shopMode, i);
+	}
+
+	private boolean shopEquipped(int i) {
+		PetData m = mgr.main();
+		switch (shopMode) {
+			case 0:
+				return pet.data.petType() == shopType && pet.data.variant == i;
+			case 1:
+				return m.bedSkin == i;
+			case 2:
+				return m.bowlSkin == i;
+			default:
+				return (m.furnOn & (1 << i)) != 0;
+		}
+	}
+
+	/** Kupno / założenie / postawienie wybranego w podglądzie przedmiotu. */
+	private void shopAction() {
+		int i = shopIdx;
+		Component name = shopItemName(i);
+		if (!shopOwned(i)) {
+			boolean ok = shopMode == 0 ? mgr.buy(shopType, i) : shopMode == 3 ? mgr.buyFurn(i) : mgr.buySkin(shopMode, i);
+			if (!ok) {
+				pet.shout(Tr.t("minepets.say.nocoins"));
+				return;
+			}
+			pet.shout(Tr.t("minepets.say.bought", name));
+		}
+		PetData m = mgr.main();
+		switch (shopMode) {
+			case 0:
+				if (pet.data.petType() == shopType) {
+					pet.data.variant = i;
+					pet.refreshEntity();
+				}
+				break;
+			case 1:
+				m.bedSkin = i;
+				break;
+			case 2:
+				m.bowlSkin = i;
+				break;
+			default:
+				// mebel kupiony stoi od razu; przy ponownym kliknięciu przełączamy go
+				if (mgr.ownsFurn(i) && (m.furnOn & (1 << i)) != 0) {
+					m.furnOn &= ~(1 << i);
+				} else {
+					m.furnOn |= 1 << i;
+				}
+				break;
+		}
+		mgr.save();
+		rebuildWidgets();
+	}
+
+	private void buildShopPreview(int lx, int rx, int y, int colW) {
+		addRenderableWidget(Button.builder(Tr.t("minepets.shop.mode",
+			Tr.t("minepets.shop.mode." + SHOP_MODES[shopMode])), b -> {
+			shopMode = (shopMode + 1) % 4;
+			shopIdx = 0;
+			rebuildWidgets();
+		}).bounds(lx, y, colW, 20).build());
+		if (shopMode == 0) {
+			addRenderableWidget(Button.builder(Tr.t("minepets.shop.species",
+				Tr.t("minepets.species." + shopType.id)), b -> {
+				PetType[] all = PetType.values();
+				PetType t = shopType;
+				for (int i = 1; i <= all.length; i++) {
+					PetType c = all[(shopType.ordinal() + i) % all.length];
+					if (PetVariants.has(c)) {
+						t = c;
+						break;
+					}
+				}
+				shopType = t;
+				shopIdx = 0;
+				rebuildWidgets();
+			}).bounds(lx, y + 24, colW, 20).build());
+		}
+		int n = shopItemCount();
+		shopIdx = Math.floorMod(shopIdx, n);
+		prevLx = lx;
+		prevX = rx;
+		prevY = y;
+		prevW = colW;
+		prevH = 100;
+		int ay = y + 104;
+		addRenderableWidget(Button.builder(Component.literal("<"), b -> {
+			shopIdx = Math.floorMod(shopIdx - 1, n);
+			rebuildWidgets();
+		}).bounds(rx, ay, 20, 20).build());
+		addRenderableWidget(Button.builder(Component.literal(">"), b -> {
+			shopIdx = Math.floorMod(shopIdx + 1, n);
+			rebuildWidgets();
+		}).bounds(rx + colW - 20, ay, 20, 20).build());
+		Component name = shopItemName(shopIdx);
+		Component label = shopEquipped(shopIdx) ? Component.literal("> ").append(name)
+			: shopOwned(shopIdx) ? name : Tr.t("minepets.shop.buy", name, shopPrice(shopIdx));
+		addRenderableWidget(Button.builder(label, b -> shopAction()).bounds(rx + 22, ay, colW - 44, 20).build());
+	}
+
+	/** Ramka z podglądem i opis po lewej (eksperymentalny układ sklepu). */
+	private void drawShopPreview(GuiGraphics g, int mouseX, int mouseY) {
+		ShopPreview.draw(g, pet, prevX, prevY, prevW, prevH, shopMode, shopType, shopIdx, mouseX, mouseY);
+		int n = shopItemCount();
+		g.drawString(this.font, (shopIdx + 1) + " / " + n, prevX + 4, prevY + 4, 0xFFB0B0C0);
+		int tx = prevLx + 2;
+		int ty = prevY + (shopMode == 0 ? 52 : 28);
+		g.drawString(this.font, shopItemName(shopIdx), tx, ty, 0xFFFFE066);
+		if (shopOwned(shopIdx)) {
+			g.drawString(this.font, Tr.t("minepets.shop.owned"), tx, ty + 12, 0xFF7FE07F);
+		} else {
+			g.drawString(this.font, Tr.t("minepets.shop.price", shopPrice(shopIdx)), tx, ty + 12,
+				mgr.coins() >= shopPrice(shopIdx) ? 0xFFFFD21F : 0xFFE06060);
+		}
+	}
+
 	private void buildShop(int lx, int rx, int y, int colW) {
+		if (NEW_SHOP_LAYOUT) {
+			buildShopPreview(lx, rx, y, colW);
+			return;
+		}
 		addRenderableWidget(Button.builder(Tr.t("minepets.shop.mode",
 			Tr.t("minepets.shop.mode." + SHOP_MODES[shopMode])), b -> {
 			shopMode = (shopMode + 1) % 4;
@@ -723,6 +880,9 @@ public class PetScreen extends Screen {
 		drawIcons(g);
 		drawFlags(g, mouseX, mouseY);
 		drawDailyButton(g, mouseX, mouseY);
+		if (settingsOpen && settingsPage == 4 && NEW_SHOP_LAYOUT) {
+			drawShopPreview(g, mouseX, mouseY);
+		}
 		if (settingsOpen && settingsPage == 3) {
 			drawBondInfo(g);
 		}
@@ -805,7 +965,7 @@ public class PetScreen extends Screen {
 	}
 
 	private int settingsHeight() {
-		int[] rows = {5, 1, 3, 2, 1 + (shopCount() + 1) / 2};
+		int[] rows = {5, 1, 3, 2, NEW_SHOP_LAYOUT ? 6 : 1 + (shopCount() + 1) / 2};
 		return 32 + rows[Math.max(0, Math.min(4, settingsPage))] * 24 + (settingsPage == 3 ? 52 : 0) + (settingsPage == 2 ? 36 : 0);
 	}
 

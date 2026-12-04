@@ -293,5 +293,7 @@
 	"minepets.furn.box": "Cardboard box",
 	"minepets.state.furn.box": "Chilling in the box",
 	"minepets.furn.pit": "Ball pit",
-	"minepets.state.furn.pit": "Playing in the ball pit"
+	"minepets.state.furn.pit": "Playing in the ball pit",
+	"minepets.shop.owned": "Owned",
+	"minepets.shop.price": "Price: %s coins"
 }

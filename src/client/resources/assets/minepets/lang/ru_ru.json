@@ -293,5 +293,7 @@
 	"minepets.furn.box": "Картонная коробка",
 	"minepets.state.furn.box": "Отдыхает в коробке",
 	"minepets.furn.pit": "Сухой бассейн",
-	"minepets.state.furn.pit": "Играет в сухом бассейне"
+	"minepets.state.furn.pit": "Играет в сухом бассейне",
+	"minepets.shop.owned": "Куплено",
+	"minepets.shop.price": "Цена: %s монет"
 }

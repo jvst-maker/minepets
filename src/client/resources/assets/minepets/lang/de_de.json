@@ -293,5 +293,7 @@
 	"minepets.furn.box": "Pappkarton",
 	"minepets.state.furn.box": "Entspannt im Karton",
 	"minepets.furn.pit": "Bällebad",
-	"minepets.state.furn.pit": "Spielt im Bällebad"
+	"minepets.state.furn.pit": "Spielt im Bällebad",
+	"minepets.shop.owned": "Im Besitz",
+	"minepets.shop.price": "Preis: %s Münzen"
 }

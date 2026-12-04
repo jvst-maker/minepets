@@ -323,32 +323,9 @@ public final class PetController {
 		}
 		int c = bedCell();
 		int gy = Math.round(h - data.groundOffset);
-		if ((on & 1) != 0) {
-			int x0 = Math.round(furnX(0) - 7f * c);
-			furnFill(g, x0, gy, c, 0, 2, 14, 2, 0xFF8A6A44);
-			furnFill(g, x0, gy, c, 0, 2, 14, 0.7f, 0xFFA98258);
-			furnFill(g, x0, gy, c, 5, 20, 4, 18, 0xFFD8C08A);
-			for (int k = 0; k < 9; k++) {
-				furnFill(g, x0, gy, c, 5, 3 + 2 * k, 4, 1, 0xFFB89A62);
-			}
-			furnFill(g, x0, gy, c, 1, 23, 12, 3, 0xFF8A6A44);
-			furnFill(g, x0, gy, c, 1, 23, 12, 1, 0xFFA98258);
-			furnFill(g, x0, gy, c, 11, 20, 0.5f, 6, 0xFF6A6A6A);
-			furnFill(g, x0, gy, c, 10, 14, 3, 3, 0xFFD04040);
-		}
-		if ((on & 2) != 0) {
-			int x0 = Math.round(furnX(1) - 12f * c);
-			furnFill(g, x0, gy, c, 0, 14, 24, 14, 0xFF4A3220);
-			furnFill(g, x0, gy, c, -2, 17, 5, 2, 0xFFB8854A);
-			furnFill(g, x0, gy, c, 21, 17, 5, 2, 0xFFB8854A);
-		}
-		if ((on & 4) != 0) {
-			int x0 = Math.round(furnX(2) - 16f * c);
-			furnFill(g, x0, gy, c, 0, 10, 32, 8, 0xFF2D5C8F);
-			for (int r = 0; r < 2; r++) {
-				for (int k = 0; k < 10; k++) {
-					furnFill(g, x0, gy, c, 1 + 3 * k + (r % 2), 10 - 2 * r, 3, 3, BALL_COLS[(k * 7 + r * 3) % 5]);
-				}
+		for (int i = 0; i < 3; i++) {
+			if ((on & (1 << i)) != 0) {
+				furnBackItem(g, i, furnX(i), gy, c);
 			}
 		}
 	}
@@ -361,16 +338,71 @@ public final class PetController {
 		}
 		int c = bedCell();
 		int gy = Math.round(h - data.groundOffset);
-		if ((on & 2) != 0) {
-			int x0 = Math.round(furnX(1) - 12f * c);
+		for (int i = 0; i < 3; i++) {
+			if ((on & (1 << i)) != 0) {
+				furnFrontItem(g, i, furnX(i), gy, c);
+			}
+		}
+	}
+
+	/** Podgląd w sklepie: rysuje jeden mebel w zadanym miejscu. */
+	void previewFurn(GuiGraphics g, int i, float cx, int gy, int c, boolean front) {
+		if (front) {
+			furnFrontItem(g, i, cx, gy, c);
+		} else {
+			furnBackItem(g, i, cx, gy, c);
+		}
+	}
+
+	/** Podgląd w sklepie: posłanie (przód lub tył) o danej skórce. */
+	void previewBed(GuiGraphics g, int cx, int gy, int cell, int skin, boolean front) {
+		int col = skin > 0 ? Skins.bedColor(skin) : BED_COLORS[Math.floorMod(data.bedColor, BED_COLORS.length)];
+		drawBedSprite(g, front ? BED_FRONT : BED_BACK, cx - BED_W * cell / 2, gy - BED_H * cell, cell, col);
+	}
+
+	static int previewBedLift(int cell) {
+		return (BED_H - BED_FEET_ROW) * cell;
+	}
+
+	private void furnBackItem(GuiGraphics g, int i, float cx, int gy, int c) {
+		if (i == 0) {
+			int x0 = Math.round(cx - 7f * c);
+			furnFill(g, x0, gy, c, 0, 2, 14, 2, 0xFF8A6A44);
+			furnFill(g, x0, gy, c, 0, 2, 14, 0.7f, 0xFFA98258);
+			furnFill(g, x0, gy, c, 5, 20, 4, 18, 0xFFD8C08A);
+			for (int k = 0; k < 9; k++) {
+				furnFill(g, x0, gy, c, 5, 3 + 2 * k, 4, 1, 0xFFB89A62);
+			}
+			furnFill(g, x0, gy, c, 1, 23, 12, 3, 0xFF8A6A44);
+			furnFill(g, x0, gy, c, 1, 23, 12, 1, 0xFFA98258);
+			furnFill(g, x0, gy, c, 11, 20, 0.5f, 6, 0xFF6A6A6A);
+			furnFill(g, x0, gy, c, 10, 14, 3, 3, 0xFFD04040);
+		} else if (i == 1) {
+			int x0 = Math.round(cx - 12f * c);
+			furnFill(g, x0, gy, c, 0, 14, 24, 14, 0xFF4A3220);
+			furnFill(g, x0, gy, c, -2, 17, 5, 2, 0xFFB8854A);
+			furnFill(g, x0, gy, c, 21, 17, 5, 2, 0xFFB8854A);
+		} else {
+			int x0 = Math.round(cx - 16f * c);
+			furnFill(g, x0, gy, c, 0, 10, 32, 8, 0xFF2D5C8F);
+			for (int r = 0; r < 2; r++) {
+				for (int k = 0; k < 10; k++) {
+					furnFill(g, x0, gy, c, 1 + 3 * k + (r % 2), 10 - 2 * r, 3, 3, BALL_COLS[(k * 7 + r * 3) % 5]);
+				}
+			}
+		}
+	}
+
+	private void furnFrontItem(GuiGraphics g, int i, float cx, int gy, int c) {
+		if (i == 1) {
+			int x0 = Math.round(cx - 12f * c);
 			furnFill(g, x0, gy, c, 0, 9, 24, 9, 0xFFC8955A);
 			furnFill(g, x0, gy, c, 0, 9, 24, 1, 0xFFE0B070);
 			furnFill(g, x0, gy, c, 0, 9, 1, 9, 0xFFA9783F);
 			furnFill(g, x0, gy, c, 23, 9, 1, 9, 0xFFA9783F);
 			furnFill(g, x0, gy, c, 10, 9, 4, 5, 0xFFE6D2A0);
-		}
-		if ((on & 4) != 0) {
-			int x0 = Math.round(furnX(2) - 16f * c);
+		} else if (i == 2) {
+			int x0 = Math.round(cx - 16f * c);
 			for (int k = 0; k < 10; k++) {
 				furnFill(g, x0, gy, c, 1 + 3 * k, 7, 3, 3, BALL_COLS[(k * 3 + 1) % 5]);
 			}
@@ -1108,7 +1140,7 @@ public final class PetController {
 	}
 
 	public void save() {
-		data.save();
+		PetManager.get().save();
 	}
 
 	// ------------------------------------------------------------------
@@ -2018,7 +2050,9 @@ public final class PetController {
 		}
 		if (saveTimer > 30f) {
 			saveTimer = 0f;
-			data.save();
+			if (index == 0) {
+				PetManager.get().save();
+			}
 		}
 
 		switch (state) {

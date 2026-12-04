@@ -293,5 +293,7 @@
 	"minepets.furn.box": "Kartonowe pudło",
 	"minepets.state.furn.box": "Odpoczywa w pudle",
 	"minepets.furn.pit": "Basen z piłkami",
-	"minepets.state.furn.pit": "Bawi się w basenie z piłkami"
+	"minepets.state.furn.pit": "Bawi się w basenie z piłkami",
+	"minepets.shop.owned": "Posiadane",
+	"minepets.shop.price": "Cena: %s monet"
 }
