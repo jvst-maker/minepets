@@ -278,5 +278,12 @@
 	"minepets.say.grab": "%s: Got your cursor!",
 	"minepets.say.grabfree": "%s: Okay, okay, I let go!",
 	"minepets.daily.tip": "Claim daily reward: +%s coins (streak: %s)",
-	"minepets.daily.done": "Daily reward claimed. Tomorrow: +%s coins"
+	"minepets.daily.done": "Daily reward claimed. Tomorrow: +%s coins",
+	"minepets.state.music": "Dancing to the music!",
+	"minepets.state.dig": "Digging for treasure!",
+	"minepets.say.dig": "%s dug up %s!",
+	"minepets.dig.common": "a bone",
+	"minepets.dig.uncommon": "a gold nugget",
+	"minepets.dig.rare": "an emerald",
+	"minepets.dig.jackpot": "a diamond"
 }

@@ -278,5 +278,12 @@
 	"minepets.say.grab": "%s: Hab deinen Mauszeiger!",
 	"minepets.say.grabfree": "%s: Na gut, ich lasse los!",
 	"minepets.daily.tip": "Tagesbelohnung abholen: +%s Münzen (Serie: %s)",
-	"minepets.daily.done": "Tagesbelohnung abgeholt. Morgen: +%s Münzen"
+	"minepets.daily.done": "Tagesbelohnung abgeholt. Morgen: +%s Münzen",
+	"minepets.state.music": "Tanzt zur Musik!",
+	"minepets.state.dig": "Gräbt nach einem Schatz!",
+	"minepets.say.dig": "%s hat %s ausgegraben!",
+	"minepets.dig.common": "einen Knochen",
+	"minepets.dig.uncommon": "ein Goldnugget",
+	"minepets.dig.rare": "einen Smaragd",
+	"minepets.dig.jackpot": "einen Diamanten"
 }
