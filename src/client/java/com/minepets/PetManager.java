@@ -316,8 +316,23 @@ public final class PetManager {
 		main.dailyStreak = dailyNextStreak();
 		main.lastDailyDay = java.time.LocalDate.now().toEpochDay();
 		int got = addCoins(dailyReward(main.dailyStreak));
+		// nagrody za serię dni: wyjątkowe skórki, których nie da się kupić
+		int[][] milestones = {{7, 2, 6}, {30, 1, 7}, {100, 1, 8}};
+		net.minecraft.network.chat.Component unlockedMsg = null;
+		for (int[] m : milestones) {
+			String key = (m[1] == 1 ? "bed:" : "bowl:") + Skins.ids(m[1])[m[2]];
+			if (main.dailyStreak >= m[0] && !main.ownedSkins.contains(key)) {
+				main.ownedSkins.add(key);
+				unlockedMsg = Tr.t("minepets.say.streakunlock",
+					Tr.t("minepets.skin." + (m[1] == 1 ? "bed." : "bowl.") + Skins.ids(m[1])[m[2]]));
+			}
+		}
 		save();
-		selected().shout(Tr.t("minepets.say.daily", got, main.dailyStreak));
+		if (unlockedMsg != null) {
+			selected().shout(unlockedMsg);
+		} else {
+			selected().shout(Tr.t("minepets.say.daily", got, main.dailyStreak));
+		}
 	}
 
 	public boolean ownsFurn(int i) {

@@ -1584,6 +1584,42 @@ public final class PetController {
 		return true;
 	}
 
+	/** Wynik partii papier-kamień-nożyce: 1 zwierzak wygrał, -1 przegrał, 0 remis. */
+	void rpsResult(int petOutcome) {
+		addBond("rps", 1f);
+		addCoins("rps", petOutcome == -1 ? 0.5f : 0.2f);
+		if (petOutcome == 1) {
+			data.happiness = Math.min(100f, data.happiness + 4f);
+		}
+		data.fun = Math.min(100f, data.fun + 4f);
+	}
+
+	/** Wynik przeciągania liny: true, gdy zwierzak wygrał. */
+	void tugResult(boolean petWon) {
+		addBond("tug", petWon ? 1f : 2f);
+		addCoins("tug", petWon ? 0.3f : 1f);
+		if (petWon) {
+			data.happiness = Math.min(100f, data.happiness + 4f);
+		}
+		data.fun = Math.min(100f, data.fun + 5f);
+	}
+
+	/** Dźwięk bloku nutowego dla gry rytmicznej. */
+	void playTone(float pitch) {
+		play("block.note_block.harp", pitch, 0.8f);
+	}
+
+	/** Wynik gry rytmicznej: monety i więź zależne od liczby trafień. */
+	void rhythmResult(int hits, int total) {
+		float acc = total <= 0 ? 0f : hits / (float) total;
+		addBond("rhythm", 1f + (acc >= 0.8f ? 2f : acc >= 0.5f ? 1f : 0f));
+		addCoins("rhythm", Math.min(3f, hits * 0.08f));
+		data.fun = Math.min(100f, data.fun + 6f);
+		if (acc >= 0.8f) {
+			data.happiness = Math.min(100f, data.happiness + 5f);
+		}
+	}
+
 	public boolean isDigging() {
 		return digging && state == State.TRICK;
 	}
@@ -2109,11 +2145,13 @@ public final class PetController {
 					play(data.petType().soundHappy, 1.1f, 0.5f);
 					spawnHeart();
 					stateTime = 0f;
-					// co 30 s spędzonych przy kursorze zwierzak go chwyta
+					// co 5 s spędzonych przy kursorze: 30% szans, że zwierzak go chwyta
 					grabRoll += 2.5f;
-					if (!laserMode && grabRoll >= 30f && grabCd <= 0f) {
+					if (!laserMode && grabRoll >= 5f) {
 						grabRoll = 0f;
-						startGrab();
+						if (grabCd <= 0f && rng.nextFloat() < 0.3f) {
+							startGrab();
+						}
 					}
 				}
 				break;

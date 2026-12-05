@@ -39,6 +39,10 @@ public class PetScreen extends Screen {
 	private PetType shopType = PetType.CAT;
 	/** EKSPERYMENT: nowy układ sklepu z podglądem zwierzaka. false = stary układ (siatka przycisków). */
 	private static final boolean NEW_SHOP_LAYOUT = true;
+	/** EKSPERYMENT: przycisk gry w przeciąganie liny w panelu Zabawy. false = ukryty. */
+	private static final boolean TUG_ENABLED = true;
+	/** EKSPERYMENT: przycisk gry rytmicznej w panelu Zabawy. false = ukryty. */
+	private static final boolean RHYTHM_ENABLED = true;
 	private int shopIdx = 0;
 	private int prevLx;
 	private int prevX;
@@ -169,6 +173,27 @@ public class PetScreen extends Screen {
 				pet.setHideMode(!pet.isHideMode());
 				rebuildWidgets();
 			}).bounds(x0 + 3 * (bw + gap), row2, bw, 20).build());
+
+			addRenderableWidget(Button.builder(lbl(Items.SHEARS, Tr.t("minepets.button.rps")), b -> {
+				if (this.minecraft != null) {
+					this.minecraft.setScreen(new RpsScreen(pet, this));
+				}
+			}).bounds(x0, row3, bw, 20).build());
+
+			if (RHYTHM_ENABLED) {
+				addRenderableWidget(Button.builder(lbl(Items.NOTE_BLOCK, Tr.t("minepets.button.rhythm")), b -> {
+					if (this.minecraft != null) {
+						this.minecraft.setScreen(new RhythmScreen(pet, this));
+					}
+				}).bounds(x0 + 2 * (bw + gap), row3, bw, 20).build());
+			}
+			if (TUG_ENABLED) {
+				addRenderableWidget(Button.builder(lbl(Items.LEAD, Tr.t("minepets.button.tug")), b -> {
+					if (this.minecraft != null) {
+						this.minecraft.setScreen(new TugScreen(pet, this));
+					}
+				}).bounds(x0 + (bw + gap), row3, bw, 20).build());
+			}
 		} else {
 			// Opieka: karmienie, spanie, kąpiel, gąbka + miski
 			addRenderableWidget(Button.builder(lbl(Items.COOKED_BEEF, Tr.t("minepets.button.feed")), b -> {
@@ -436,6 +461,10 @@ public class PetScreen extends Screen {
 		}
 	}
 
+	private int shopLock(int i) {
+		return shopMode == 1 || shopMode == 2 ? Skins.lockDays(shopMode, i) : 0;
+	}
+
 	private boolean shopOwned(int i) {
 		return shopMode == 0 ? mgr.owns(shopType, i) : shopMode == 3 ? mgr.ownsFurn(i) : mgr.ownsSkin(shopMode, i);
 	}
@@ -462,6 +491,10 @@ public class PetScreen extends Screen {
 	private void shopAction() {
 		int i = shopIdx;
 		Component name = shopItemName(i);
+		if (!shopOwned(i) && shopLock(i) > 0) {
+			pet.shout(Tr.t("minepets.say.locked", shopLock(i)));
+			return;
+		}
 		if (!shopOwned(i)) {
 			boolean ok = shopMode == 0 ? mgr.buy(shopType, i) : shopMode == 3 ? mgr.buyFurn(i) : mgr.buySkin(shopMode, i);
 			if (!ok) {
@@ -539,7 +572,8 @@ public class PetScreen extends Screen {
 		}).bounds(rx + colW - 20, ay, 20, 20).build());
 		Component name = shopItemName(shopIdx);
 		Component label = shopEquipped(shopIdx) ? Component.literal("> ").append(name)
-			: shopOwned(shopIdx) ? name : Tr.t("minepets.shop.buy", name, shopPrice(shopIdx));
+			: shopOwned(shopIdx) ? name : shopLock(shopIdx) > 0 ? Tr.t("minepets.shop.locked", shopLock(shopIdx))
+			: Tr.t("minepets.shop.buy", name, shopPrice(shopIdx));
 		addRenderableWidget(Button.builder(label, b -> shopAction()).bounds(rx + 22, ay, colW - 44, 20).build());
 	}
 
@@ -553,6 +587,8 @@ public class PetScreen extends Screen {
 		g.drawString(this.font, shopItemName(shopIdx), tx, ty, 0xFFFFE066);
 		if (shopOwned(shopIdx)) {
 			g.drawString(this.font, Tr.t("minepets.shop.owned"), tx, ty + 12, 0xFF7FE07F);
+		} else if (shopLock(shopIdx) > 0) {
+			g.drawString(this.font, Tr.t("minepets.shop.locked", shopLock(shopIdx)), tx, ty + 12, 0xFFE0A050);
 		} else {
 			g.drawString(this.font, Tr.t("minepets.shop.price", shopPrice(shopIdx)), tx, ty + 12,
 				mgr.coins() >= shopPrice(shopIdx) ? 0xFFFFD21F : 0xFFE06060);
