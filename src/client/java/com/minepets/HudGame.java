@@ -196,6 +196,32 @@ final class HudGame {
 		feedbackT = 0.5f;
 	}
 
+	private static final String[] ARROW = {"0010000", "0110000", "1111111", "0110000", "0010000"};
+
+	/** Strzałka pikselowa: 0 lewo, 1 dół, 2 góra, 3 prawo; (cx, cy) to środek. */
+	private static void drawArrow(GuiGraphics g, int cx, int cy, int dir, int col) {
+		boolean vertical = dir == 1 || dir == 2;
+		int w = vertical ? 5 : 7;
+		int h = vertical ? 7 : 5;
+		for (int r = 0; r < h; r++) {
+			for (int c = 0; c < w; c++) {
+				boolean on;
+				if (dir == 0) {
+					on = ARROW[r].charAt(c) == '1';
+				} else if (dir == 3) {
+					on = ARROW[r].charAt(6 - c) == '1';
+				} else if (dir == 2) {
+					on = ARROW[c].charAt(r) == '1';
+				} else {
+					on = ARROW[c].charAt(6 - r) == '1';
+				}
+				if (on) {
+					g.fill(cx - w / 2 + c, cy - h / 2 + r, cx - w / 2 + c + 1, cy - h / 2 + r + 1, col);
+				}
+			}
+		}
+	}
+
 	private void frame(GuiGraphics g, Minecraft mc) {
 		long now = System.nanoTime();
 		float dt = lastNanos == 0L ? 0f : Math.min(0.1f, (now - lastNanos) / 1.0e9f);
@@ -316,8 +342,8 @@ final class HudGame {
 		// --- położenie panelu: obok zwierzaka, po stronie, gdzie jest miejsce ---
 		int sw = g.guiWidth();
 		int sh = g.guiHeight();
-		int pw = kind == RHYTHM ? 150 : 140;
-		int ph = kind == RHYTHM ? 96 : 66;
+		int pw = kind == RHYTHM ? 200 : 140;
+		int ph = kind == RHYTHM ? 106 : 66;
 		float px = pet.centerX();
 		float half = pet.data.size * 0.7f + 8f;
 		boolean petLeft = px + half + pw + 4 < sw;
@@ -334,9 +360,11 @@ final class HudGame {
 		if (kind == RPS) {
 			g.drawString(font, scoreP + " : " + scoreA, x1 - 6 - font.width(scoreP + " : " + scoreA), y0 + 5, 0xFFCFCFD8);
 			if (phase == 0) {
-				g.drawString(font, hint, x0 + 6, y0 + 22, 0xFFFFFFFF);
+				String[] keys = {"Z", "X", "C"};
 				for (int i = 0; i < 3; i++) {
-					g.renderItem(new ItemStack(ICONS[i]), x0 + 14 + i * 40, y0 + 34);
+					int ix = x0 + 14 + i * 40;
+					g.drawString(font, keys[i], ix + 8 - font.width(keys[i]) / 2, y0 + 22, 0xFFFFD21F);
+					g.renderItem(new ItemStack(ICONS[i]), ix, y0 + 34);
 				}
 			} else if (phase == 1) {
 				String[] beats = {Tr.t("minepets.rps.rock").getString(), Tr.t("minepets.rps.paper").getString(),
@@ -357,14 +385,21 @@ final class HudGame {
 			// strona zwierzaka: bliżej zwierzaka
 			int petX0 = petLeft ? tx0 : tx1 - 8;
 			int plX0 = petLeft ? tx1 - 8 : tx0;
-			g.fill(petX0, ty - 2, petX0 + 8, ty + 6, 0xFFC04040);
-			g.fill(plX0, ty - 2, plX0 + 8, ty + 6, 0xFF40B060);
-			g.fill(tx0, ty + 1, tx1, ty + 3, 0xFFB8854A);
+			g.fill(petX0, ty - 2, petX0 + 8, ty + 6, 0xFFD04040);
+			g.fill(plX0, ty - 2, plX0 + 8, ty + 6, 0xFF40C060);
 			float t = (rope + 1f) / 2f; // 1 = gracz
 			float posT = petLeft ? 1f - t : t;
 			int mx = Math.round(tx0 + 10 + posT * (tx1 - tx0 - 20));
-			g.fill(mx - 4, ty - 5, mx + 4, ty + 9, 0xFFD04040);
-			g.fill(mx - 4, ty + 1, mx + 4, ty + 3, 0xFFFFFFFF);
+			// zielony = gracz, czerwony = zwierzak: lina barwi się po obu stronach znacznika
+			int petCol = 0xFFD04040;
+			int plCol = 0xFF40C060;
+			int leftCol = petLeft ? petCol : plCol;
+			int rightCol = petLeft ? plCol : petCol;
+			g.fill(tx0, ty + 1, mx, ty + 3, leftCol);
+			g.fill(mx, ty + 1, tx1, ty + 3, rightCol);
+			g.fill(mx - 4, ty - 5, mx + 4, ty + 9, 0xFF101018);
+			g.fill(mx - 3, ty - 4, mx + 3, ty + 8, rope >= 0f ? plCol : petCol);
+			g.fill(mx - 3, ty + 1, mx + 3, ty + 3, 0xFFFFFFFF);
 			if (phase == 0) {
 				g.drawString(font, hint, x0 + 6, y0 + 20, 0xFFFFFFFF);
 			} else if (phase == 2) {
@@ -378,14 +413,15 @@ final class HudGame {
 			g.drawString(font, Tr.t("minepets.rhythm.combo", combo), x0 + 6, y0 + 30, combo >= 5 ? 0xFFFFD21F : 0xFFCFCFD8);
 			int lx0 = x1 - 4 - LANES * LANE_W;
 			int top = y0 + 4;
-			int hy = y1 - 22;
-			g.fill(lx0 - 1, top, lx0 + LANES * LANE_W, y1 - 3, 0xFF14141C);
-			g.enableScissor(lx0, top, lx0 + LANES * LANE_W, y1 - 3);
+			int laneBot = y1 - 16;
+			int hy = laneBot - 20;
+			g.fill(lx0 - 1, top, lx0 + LANES * LANE_W, laneBot, 0xFF14141C);
+			g.enableScissor(lx0, top, lx0 + LANES * LANE_W, laneBot);
 			for (int i = 0; i < LANES; i++) {
 				int lx = lx0 + i * LANE_W;
-				g.fill(lx, top, lx + 1, y1 - 3, 0xFF2A2A38);
+				g.fill(lx, top, lx + 1, laneBot, 0xFF2A2A38);
 				if (flash[i] > 0f) {
-					g.fill(lx + 1, top, lx + LANE_W, y1 - 3, 0x66000000 | (COLS[i] & 0xFFFFFF));
+					g.fill(lx + 1, top, lx + LANE_W, laneBot, 0x66000000 | (COLS[i] & 0xFFFFFF));
 				}
 				g.fill(lx + 2, hy, lx + LANE_W - 2, hy + 2, COLS[i]);
 			}
@@ -395,7 +431,7 @@ final class HudGame {
 						continue;
 					}
 					int ny = Math.round(hy - (n.time - songT) * speed);
-					if (ny < top - 8 || ny > y1) {
+					if (ny < top - 8 || ny > laneBot) {
 						continue;
 					}
 					int lx = lx0 + n.lane * LANE_W;
@@ -404,6 +440,10 @@ final class HudGame {
 				}
 			}
 			g.disableScissor();
+			// strzałki sterowania pod torami, w kolorach torów
+			for (int i = 0; i < LANES; i++) {
+				drawArrow(g, lx0 + i * LANE_W + LANE_W / 2, laneBot + 8, i, flash[i] > 0f ? 0xFFFFFFFF : COLS[i]);
+			}
 			if (phase == 1 && feedbackT > 0f) {
 				String key = feedbackKind == 2 ? "perfect" : feedbackKind == 1 ? "good" : "miss";
 				g.drawString(font, Tr.t("minepets.rhythm." + key), x0 + 6, y0 + 44,
@@ -417,7 +457,8 @@ final class HudGame {
 			}
 		}
 		if (!(kind == RHYTHM && phase != 0)) {
-			g.drawString(font, Tr.t("minepets.hud.exit").getString(), x0 + 6, y1 - 12, 0xFF8A8A9A);
+			String ex = Tr.t("minepets.hud.exit").getString();
+			g.drawString(font, ex, kind == TUG ? x1 - 6 - font.width(ex) : x0 + 6, y1 - 12, 0xFF8A8A9A);
 		} else {
 			g.drawString(font, hint, x0 + 6, y1 - 12, 0xFF8A8A9A);
 		}

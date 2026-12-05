@@ -42,6 +42,8 @@ public class PetScreen extends Screen {
 	/** EKSPERYMENT: przycisk gry w przeciąganie liny w panelu Zabawy. false = ukryty. */
 	private static final boolean TUG_ENABLED = true;
 	/** EKSPERYMENT: minigry na HUD obok zwierzaka (false = stare okna). */
+	/** EKSPERYMENT: ikony zamiast Zz / Cl / Fn przy paskach statusu (false = tekst). */
+	private static final boolean STAT_ICONS = true;
 	private static final boolean HUD_GAMES = true;
 	/** EKSPERYMENT: przycisk gry rytmicznej w panelu Zabawy. false = ukryty. */
 	private static final boolean RHYTHM_ENABLED = true;
@@ -1084,13 +1086,19 @@ public class PetScreen extends Screen {
 		String[] names = {Tr.t("minepets.stat.energy").getString(),
 			Tr.t("minepets.stat.clean").getString(),
 			Tr.t("minepets.stat.fun").getString()};
+		Item[] statIcons = {Items.RED_BED, Items.WATER_BUCKET, Items.FISHING_ROD};
 		float[] vals = {d.energy, d.clean, d.fun};
 		int[] cols = {0xFFB0C8FF, 0xFF7FE0C0, 0xFFFFB0D8};
 		int[][] grads = {{0xFF7FC4FF, 0xFF2E7FD8}, {0xFF7FF0CC, 0xFF1FB88A}, {0xFFFF9FD0, 0xFFD0457F}};
 		for (int i = 0; i < 3; i++) {
 			int bx = x + i * 64;
-			g.drawString(this.font, names[i], bx, y + 1, cols[i]);
-			Ui.bar(g, bx + 14, y + 1, 44, 8, vals[i] / 100f, grads[i][0], grads[i][1]);
+			if (STAT_ICONS) {
+				g.renderItem(new ItemStack(statIcons[i]), bx - 1, y - 4);
+				Ui.bar(g, bx + 17, y + 1, 41, 8, vals[i] / 100f, grads[i][0], grads[i][1]);
+			} else {
+				g.drawString(this.font, names[i], bx, y + 1, cols[i]);
+				Ui.bar(g, bx + 14, y + 1, 44, 8, vals[i] / 100f, grads[i][0], grads[i][1]);
+			}
 		}
 
 		// pasek ze stanem zwierzaka z kolorowym akcentem (np. "Śpi... zzz")
