@@ -275,7 +275,11 @@ public class PetScreen extends Screen {
 		String[] tabs = {"general", "outfit", "pets", "bond", "shop"};
 		Item[] tabIcons = {Items.CRAFTING_TABLE, Items.LEATHER_HELMET, Items.NAME_TAG, Items.GOLDEN_APPLE, Items.EMERALD};
 		int tw = 64;
+		int slot = 0;
 		for (int i = 0; i < 5; i++) {
+			if (i == 3 && !Build.BOND_SYSTEM) {
+				continue;
+			}
 			final int page = i;
 			Component base = Tr.t("minepets.tab." + tabs[i]);
 			if (i == settingsPage) {
@@ -285,7 +289,8 @@ public class PetScreen extends Screen {
 			addRenderableWidget(Button.builder(label, b -> {
 				settingsPage = page;
 				rebuildWidgets();
-			}).bounds(lx + i * (tw + 4), y, tw, 20).build());
+			}).bounds(lx + slot * (tw + 4), y, tw, 20).build());
+			slot++;
 		}
 		y += 24;
 		if (settingsPage == 0) {
@@ -699,7 +704,9 @@ public class PetScreen extends Screen {
 		int y = PANEL_Y + PANEL_H + 4 + 24 + 72 + 4;
 		PetType next = mgr.nextLocked();
 		if (!Bond.enabled()) {
-			g.drawString(this.font, Tr.t("minepets.pets.bondoff").getString(), px + 6, y, 0xFFAAAAAA);
+			if (Build.BOND_SYSTEM) {
+				g.drawString(this.font, Tr.t("minepets.pets.bondoff").getString(), px + 6, y, 0xFFAAAAAA);
+			}
 			return;
 		}
 		if (next == null) {

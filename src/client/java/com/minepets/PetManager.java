@@ -202,7 +202,7 @@ public final class PetManager {
 
 	/** Gdy więź jest wyłączona, wszystko jest odblokowane. */
 	public boolean unlocked(PetType t) {
-		return t.starter() || !main.bondEnabled || main.unlocked.contains(t.id);
+		return t.starter() || !Build.BOND_SYSTEM || !main.bondEnabled || main.unlocked.contains(t.id);
 	}
 
 	/** Czy spełniono wymagania (poziom 10 wszystkich poprzedników). */
