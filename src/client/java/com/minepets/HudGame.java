@@ -52,7 +52,7 @@ final class HudGame {
 	// rps
 	private int playerMove, petMove, outcome, scoreP, scoreA;
 	// tug
-	private float rope, surgeT, nextSurge;
+	private float rope, surgeT, nextSurge, holdT;
 	private boolean playerWon;
 	// rhythm
 	private final List<Note> notes = new ArrayList<>();
@@ -277,6 +277,7 @@ final class HudGame {
 					rope = 0f;
 					surgeT = 0f;
 					nextSurge = 1.5f + rng.nextFloat() * 1.5f;
+					holdT = 0f;
 				} else if (phase == 1) {
 					rope = Math.min(1f, rope + TUG_CLICK);
 				}
@@ -290,7 +291,13 @@ final class HudGame {
 				}
 				float tired = Math.max(0.55f, 1f - phaseT * 0.025f);
 				float wobble = 1f + 0.25f * (float) Math.sin(phaseT * 2.7f) + (surgeT > 0f ? 0.35f : 0f);
-				rope = Math.max(-1f, Math.min(1f, rope - petStrength() * tired * wobble * dt));
+				// przy czerwonym końcu lina (zwierzak się męczy) słabiej ciągnie; 10 s wytrzymania = wygrana gracza
+				boolean danger = rope <= -0.75f;
+				rope = Math.max(-1f, Math.min(1f, rope - petStrength() * tired * wobble * (danger ? 0.6f : 1f) * dt));
+				holdT = rope <= -0.75f ? holdT + dt : 0f;
+				if (holdT >= 10f) {
+					rope = 1f;
+				}
 				if (rope >= 1f || rope <= -1f) {
 					playerWon = rope >= 1f;
 					if (playerWon) {
@@ -407,6 +414,10 @@ final class HudGame {
 					playerWon ? 0xFF7FE07F : 0xFFE06060);
 			} else {
 				g.drawString(font, Tr.t("minepets.tug.pull"), x0 + 6, y0 + 52, 0xFFFFD21F);
+				if (holdT > 0f) {
+					// licznik wytrzymania przy czerwonym końcu: po 10 s wygrywasz
+					Ui.bar(g, x1 - 56, y0 + 52, 50, 6, holdT / 10f, 0xFF7FF0A0, 0xFF1FA050);
+				}
 			}
 		} else {
 			g.drawString(font, Tr.t("minepets.rhythm.score", hits, total), x0 + 6, y0 + 18, 0xFFCFCFD8);

@@ -1093,8 +1093,8 @@ public class PetScreen extends Screen {
 		for (int i = 0; i < 3; i++) {
 			int bx = x + i * 64;
 			if (STAT_ICONS) {
-				g.renderItem(new ItemStack(statIcons[i]), bx - 1, y - 4);
-				Ui.bar(g, bx + 17, y + 1, 41, 8, vals[i] / 100f, grads[i][0], grads[i][1]);
+				g.renderItem(new ItemStack(statIcons[i]), bx - 1, y - 2);
+				Ui.bar(g, bx + 17, y + 2, 41, 8, vals[i] / 100f, grads[i][0], grads[i][1]);
 			} else {
 				g.drawString(this.font, names[i], bx, y + 1, cols[i]);
 				Ui.bar(g, bx + 14, y + 1, 44, 8, vals[i] / 100f, grads[i][0], grads[i][1]);
@@ -1102,13 +1102,13 @@ public class PetScreen extends Screen {
 		}
 
 		// pasek ze stanem zwierzaka z kolorowym akcentem (np. "Śpi... zzz")
-		g.fill(px + 5, PANEL_Y + 30, px + PANEL_W - 5, PANEL_Y + 43, 0xA0000000);
-		g.fill(px + 5, PANEL_Y + 30, px + 8, PANEL_Y + 43, stateColor());
-		g.drawString(this.font, stateText(), px + 13, PANEL_Y + 33, 0xFFFFFFFF);
+		g.fill(px + 5, PANEL_Y + 33, px + PANEL_W - 5, PANEL_Y + 45, 0xA0000000);
+		g.fill(px + 5, PANEL_Y + 33, px + 8, PANEL_Y + 45, stateColor());
+		g.drawString(this.font, stateText(), px + 13, PANEL_Y + 36, 0xFFFFFFFF);
 		String moodTxt = Tr.t("minepets.mood.label",
 			Tr.t("minepets.mood." + pet.moodKey())).getString();
 		int moodCol = pet.moodKey().equals("lazy") ? 0xFF9FB4FF : pet.moodKey().equals("curious") ? 0xFFFFD21F : 0xFFFF8A50;
-		g.drawString(this.font, moodTxt, px + PANEL_W - 13 - this.font.width(moodTxt), PANEL_Y + 33, moodCol);
+		g.drawString(this.font, moodTxt, px + PANEL_W - 13 - this.font.width(moodTxt), PANEL_Y + 36, moodCol);
 	}
 
 	private int coinX() {
@@ -1126,7 +1126,7 @@ public class PetScreen extends Screen {
 	/** Mały przycisk odbioru nagrody dziennej obok monet. */
 	private void drawDailyButton(GuiGraphics g, int mouseX, int mouseY) {
 		int bx = dailyBtnX();
-		int by = PANEL_Y + 3;
+		int by = PANEL_Y + 2;
 		boolean ready = mgr.dailyAvailable();
 		boolean hover = mouseX >= bx && mouseX < bx + 14 && mouseY >= by && mouseY < by + 14;
 		int border = ready ? 0xFFFFD21F : 0xFF555560;
@@ -1273,7 +1273,7 @@ public class PetScreen extends Screen {
 
 		if (btn == 0) {
 			int dbx = dailyBtnX();
-			if (mx >= dbx && mx < dbx + 14 && my >= PANEL_Y + 3 && my < PANEL_Y + 17) {
+			if (mx >= dbx && mx < dbx + 14 && my >= PANEL_Y + 2 && my < PANEL_Y + 16) {
 				mgr.claimDaily();
 				return true;
 			}
