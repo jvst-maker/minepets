@@ -354,7 +354,7 @@ final class HudGame {
 		int sw = g.guiWidth();
 		int sh = g.guiHeight();
 		int pw = kind == RHYTHM ? 200 : 140;
-		int ph = kind == RHYTHM ? 106 : 66;
+		int ph = kind == RHYTHM ? 106 : kind == TUG ? 80 : 66;
 		float px = pet.centerX();
 		float half = pet.data.size * 0.7f + 8f;
 		boolean petLeft = px + half + pw + 4 < sw;
@@ -424,9 +424,10 @@ final class HudGame {
 				int bw = 50;
 				int bx = x1 - 62 - font.width(left) + 6;
 				float tot = Math.max(0.01f, holdT + awayT);
-				g.fill(bx, y0 + 40 + 14, bx + bw, y0 + 54 + 3, 0xFF000000);
-				g.fill(bx + 1, y0 + 55, bx + 1 + Math.round((bw - 2) * holdT / tot), y0 + 56, 0xFF40C060);
-				g.fill(bx + 1 + Math.round((bw - 2) * holdT / tot), y0 + 55, bx + bw - 1, y0 + 56, 0xFFD04040);
+				int split = bx + 1 + Math.round((bw - 2) * holdT / tot);
+				g.fill(bx, y0 + 52, bx + bw, y0 + 59, 0xFF000000);
+				g.fill(bx + 1, y0 + 53, split, y0 + 58, 0xFF40C060);
+				g.fill(split, y0 + 53, bx + bw - 1, y0 + 58, 0xFFD04040);
 			}
 		} else {
 			g.drawString(font, Tr.t("minepets.rhythm.score", hits, total), x0 + 6, y0 + 18, 0xFFCFCFD8);
