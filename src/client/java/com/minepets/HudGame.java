@@ -52,7 +52,8 @@ final class HudGame {
 	// rps
 	private int playerMove, petMove, outcome, scoreP, scoreA;
 	// tug
-	private float rope, surgeT, nextSurge, holdT;
+	private float rope, surgeT, nextSurge, holdT, awayT;
+	private static final float TUG_TIME = 16f;
 	private boolean playerWon;
 	// rhythm
 	private final List<Note> notes = new ArrayList<>();
@@ -278,6 +279,7 @@ final class HudGame {
 					surgeT = 0f;
 					nextSurge = 1.5f + rng.nextFloat() * 1.5f;
 					holdT = 0f;
+					awayT = 0f;
 				} else if (phase == 1) {
 					rope = Math.min(1f, rope + TUG_CLICK);
 				}
@@ -291,15 +293,17 @@ final class HudGame {
 				}
 				float tired = Math.max(0.55f, 1f - phaseT * 0.025f);
 				float wobble = 1f + 0.25f * (float) Math.sin(phaseT * 2.7f) + (surgeT > 0f ? 0.35f : 0f);
-				// przy czerwonym końcu lina (zwierzak się męczy) słabiej ciągnie; 10 s wytrzymania = wygrana gracza
-				boolean danger = rope <= -0.75f;
-				rope = Math.max(-1f, Math.min(1f, rope - petStrength() * tired * wobble * (danger ? 0.6f : 1f) * dt));
-				holdT = rope <= -0.75f ? holdT + dt : 0f;
-				if (holdT >= 10f) {
-					rope = 1f;
+				rope = Math.max(-1f, Math.min(1f, rope - petStrength() * tired * wobble * dt));
+				// runda trwa TUG_TIME s: wygrywa ten, kto dłużej trzymał znacznik na połowie przeciwnika
+				// (gracz: czerwona połowa zwierzaka, rope > 0); dojście do samego końca kończy rundę wcześniej
+				if (rope > 0f) {
+					holdT += dt;
+				} else if (rope < 0f) {
+					awayT += dt;
 				}
-				if (rope >= 1f || rope <= -1f) {
-					playerWon = rope >= 1f;
+				boolean timeUp = phaseT >= TUG_TIME;
+				if (rope >= 1f || rope <= -1f || timeUp) {
+					playerWon = timeUp ? holdT > awayT : rope >= 1f;
 					if (playerWon) {
 						scoreP++;
 					} else {
@@ -414,10 +418,15 @@ final class HudGame {
 					playerWon ? 0xFF7FE07F : 0xFFE06060);
 			} else {
 				g.drawString(font, Tr.t("minepets.tug.pull"), x0 + 6, y0 + 52, 0xFFFFD21F);
-				if (holdT > 0f) {
-					// licznik wytrzymania przy czerwonym końcu: po 10 s wygrywasz
-					Ui.bar(g, x1 - 56, y0 + 52, 50, 6, holdT / 10f, 0xFF7FF0A0, 0xFF1FA050);
-				}
+				// czas rundy: zielony = ile trzymasz na połowie zwierzaka, reszta do końca
+				String left = Math.max(0, (int) Math.ceil(TUG_TIME - phaseT)) + "s";
+				g.drawString(font, left, x1 - 6 - font.width(left), y0 + 51, 0xFFCFCFD8);
+				int bw = 50;
+				int bx = x1 - 62 - font.width(left) + 6;
+				float tot = Math.max(0.01f, holdT + awayT);
+				g.fill(bx, y0 + 40 + 14, bx + bw, y0 + 54 + 3, 0xFF000000);
+				g.fill(bx + 1, y0 + 55, bx + 1 + Math.round((bw - 2) * holdT / tot), y0 + 56, 0xFF40C060);
+				g.fill(bx + 1 + Math.round((bw - 2) * holdT / tot), y0 + 55, bx + bw - 1, y0 + 56, 0xFFD04040);
 			}
 		} else {
 			g.drawString(font, Tr.t("minepets.rhythm.score", hits, total), x0 + 6, y0 + 18, 0xFFCFCFD8);
