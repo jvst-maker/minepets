@@ -332,5 +332,9 @@
 	"minepets.rhythm.good": "Gut",
 	"minepets.rhythm.miss": "Daneben",
 	"minepets.rhythm.hint": "Klicke die Spur, wenn eine Note die Linie erreicht!",
-	"minepets.rhythm.result": "Genauigkeit: %s%%   Beste Combo: %s"
+	"minepets.rhythm.result": "Genauigkeit: %s%%   Beste Combo: %s",
+	"minepets.hud.rps": "Z / X / C: Stein / Papier / Schere",
+	"minepets.hud.tug": "Tippe schnell Z und X!",
+	"minepets.hud.rhythm": "Pfeiltasten: ← ↓ ↑ →",
+	"minepets.hud.exit": "Esc: Beenden"
 }

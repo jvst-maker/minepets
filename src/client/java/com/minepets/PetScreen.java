@@ -41,6 +41,8 @@ public class PetScreen extends Screen {
 	private static final boolean NEW_SHOP_LAYOUT = true;
 	/** EKSPERYMENT: przycisk gry w przeciąganie liny w panelu Zabawy. false = ukryty. */
 	private static final boolean TUG_ENABLED = true;
+	/** EKSPERYMENT: minigry na HUD obok zwierzaka (false = stare okna). */
+	private static final boolean HUD_GAMES = true;
 	/** EKSPERYMENT: przycisk gry rytmicznej w panelu Zabawy. false = ukryty. */
 	private static final boolean RHYTHM_ENABLED = true;
 	private int shopIdx = 0;
@@ -176,21 +178,36 @@ public class PetScreen extends Screen {
 
 			addRenderableWidget(Button.builder(lbl(Items.SHEARS, Tr.t("minepets.button.rps")), b -> {
 				if (this.minecraft != null) {
-					this.minecraft.setScreen(new RpsScreen(pet, this));
+					if (HUD_GAMES) {
+						HudGame.start(HudGame.RPS, pet);
+						this.minecraft.setScreen(null);
+					} else {
+						this.minecraft.setScreen(new RpsScreen(pet, this));
+					}
 				}
 			}).bounds(x0, row3, bw, 20).build());
 
 			if (RHYTHM_ENABLED) {
 				addRenderableWidget(Button.builder(lbl(Items.NOTE_BLOCK, Tr.t("minepets.button.rhythm")), b -> {
 					if (this.minecraft != null) {
+						if (HUD_GAMES) {
+						HudGame.start(HudGame.RHYTHM, pet);
+						this.minecraft.setScreen(null);
+					} else {
 						this.minecraft.setScreen(new RhythmScreen(pet, this));
+					}
 					}
 				}).bounds(x0 + 2 * (bw + gap), row3, bw, 20).build());
 			}
 			if (TUG_ENABLED) {
 				addRenderableWidget(Button.builder(lbl(Items.LEAD, Tr.t("minepets.button.tug")), b -> {
 					if (this.minecraft != null) {
+						if (HUD_GAMES) {
+						HudGame.start(HudGame.TUG, pet);
+						this.minecraft.setScreen(null);
+					} else {
 						this.minecraft.setScreen(new TugScreen(pet, this));
+					}
 					}
 				}).bounds(x0 + (bw + gap), row3, bw, 20).build());
 			}
@@ -277,9 +294,6 @@ public class PetScreen extends Screen {
 		int tw = 64;
 		int slot = 0;
 		for (int i = 0; i < 5; i++) {
-			if (i == 3 && !Build.BOND_SYSTEM) {
-				continue;
-			}
 			final int page = i;
 			Component base = Tr.t("minepets.tab." + tabs[i]);
 			if (i == settingsPage) {
@@ -670,15 +684,17 @@ public class PetScreen extends Screen {
 	private void buildBond(int lx, int rx, int y, int colW) {
 		PetData g = mgr.main();
 		PetData d = pet.data;
-		addRenderableWidget(Button.builder(toggleLabel("minepets.setting.bond", g.bondEnabled), b -> {
-			g.bondEnabled = !g.bondEnabled;
-			rebuildWidgets();
-		}).bounds(lx, y, colW, 20).build());
+		if (Build.BOND_TOGGLE) {
+			addRenderableWidget(Button.builder(toggleLabel("minepets.setting.bond", g.bondEnabled), b -> {
+				g.bondEnabled = !g.bondEnabled;
+				rebuildWidgets();
+			}).bounds(lx, y, colW, 20).build());
+		}
 
 		Button nameBtn = Button.builder(Tr.t("minepets.bond.rename", Bond.names(d).size() - 1), b -> {
 			d.name = Bond.nextName(d);
 			rebuildWidgets();
-		}).bounds(rx, y, colW, 20).build();
+		}).bounds(Build.BOND_TOGGLE ? rx : lx, y, colW, 20).build();
 		addRenderableWidget(nameBtn);
 		y += 24;
 
@@ -704,9 +720,7 @@ public class PetScreen extends Screen {
 		int y = PANEL_Y + PANEL_H + 4 + 24 + 72 + 4;
 		PetType next = mgr.nextLocked();
 		if (!Bond.enabled()) {
-			if (Build.BOND_SYSTEM) {
-				g.drawString(this.font, Tr.t("minepets.pets.bondoff").getString(), px + 6, y, 0xFFAAAAAA);
-			}
+			g.drawString(this.font, Tr.t("minepets.pets.bondoff").getString(), px + 6, y, 0xFFAAAAAA);
 			return;
 		}
 		if (next == null) {

@@ -332,5 +332,9 @@
 	"minepets.rhythm.good": "Dobrze",
 	"minepets.rhythm.miss": "Pudło",
 	"minepets.rhythm.hint": "Klikaj tor, gdy nuta dotrze do linii!",
-	"minepets.rhythm.result": "Celność: %s%%   Najlepsze combo: %s"
+	"minepets.rhythm.result": "Celność: %s%%   Najlepsze combo: %s",
+	"minepets.hud.rps": "Z / X / C: kamień / papier / nożyce",
+	"minepets.hud.tug": "Klikaj Z i X jak najszybciej!",
+	"minepets.hud.rhythm": "Strzałki: ← ↓ ↑ →",
+	"minepets.hud.exit": "Esc: koniec"
 }

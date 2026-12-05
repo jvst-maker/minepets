@@ -332,5 +332,9 @@
 	"minepets.rhythm.good": "Хорошо",
 	"minepets.rhythm.miss": "Мимо",
 	"minepets.rhythm.hint": "Кликай по дорожке, когда нота достигает линии!",
-	"minepets.rhythm.result": "Точность: %s%%   Лучшее комбо: %s"
+	"minepets.rhythm.result": "Точность: %s%%   Лучшее комбо: %s",
+	"minepets.hud.rps": "Z / X / C: камень / бумага / ножницы",
+	"minepets.hud.tug": "Жми Z и X как можно быстрее!",
+	"minepets.hud.rhythm": "Стрелки: ← ↓ ↑ →",
+	"minepets.hud.exit": "Esc: выход"
 }

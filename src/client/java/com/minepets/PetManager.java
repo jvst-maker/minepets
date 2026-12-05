@@ -202,7 +202,7 @@ public final class PetManager {
 
 	/** Gdy więź jest wyłączona, wszystko jest odblokowane. */
 	public boolean unlocked(PetType t) {
-		return t.starter() || !Build.BOND_SYSTEM || !main.bondEnabled || main.unlocked.contains(t.id);
+		return t.starter() || (Build.BOND_TOGGLE && !main.bondEnabled) || main.unlocked.contains(t.id);
 	}
 
 	/** Czy spełniono wymagania (poziom 10 wszystkich poprzedników). */
@@ -938,6 +938,7 @@ public final class PetManager {
 			p.renderOverlay(g, screenOpen);
 		}
 		drawRain(g, w, h);
+		HudGame.render(g);
 
 		// znacznik wybranego zwierzaka
 		if (screenOpen && pets.size() > 1) {

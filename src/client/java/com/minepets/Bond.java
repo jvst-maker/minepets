@@ -25,7 +25,7 @@ final class Bond {
 	}
 
 	static boolean enabled() {
-		return Build.BOND_SYSTEM && PetManager.get().main().bondEnabled;
+		return !Build.BOND_TOGGLE || PetManager.get().main().bondEnabled;
 	}
 
 	static int level(float xp) {

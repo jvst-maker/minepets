@@ -103,7 +103,7 @@ public class RhythmScreen extends Screen {
 		if (phase == 1) {
 			return;
 		}
-		level = Math.max(0, Math.min(10, Build.BOND_SYSTEM ? Bond.levelOf(pet.data) : 3));
+		level = Math.max(0, Math.min(10, Bond.levelOf(pet.data)));
 		float bpm = 80f + level * 8f;
 		beat = 60f / bpm;
 		speed = 110f + level * 8f;
@@ -212,7 +212,7 @@ public class RhythmScreen extends Screen {
 		int y0 = y0();
 		Ui.frame(g, x0, y0, x0 + W, y0 + H);
 		g.drawString(this.font, this.title, x0 + 8, y0 + 8, 0xFFFFE066);
-		g.drawString(this.font, Tr.t("minepets.rhythm.level", Math.max(0, Math.min(10, Build.BOND_SYSTEM ? Bond.levelOf(pet.data) : 3))),
+		g.drawString(this.font, Tr.t("minepets.rhythm.level", Math.max(0, Math.min(10, Bond.levelOf(pet.data)))),
 			x0 + 8, y0 + 22, 0xFFB0B0C0);
 		g.drawString(this.font, Tr.t("minepets.rhythm.score", hits, total), x0 + 8, y0 + 34, 0xFFCFCFD8);
 		g.drawString(this.font, Tr.t("minepets.rhythm.combo", combo), x0 + 8, y0 + 46, combo >= 5 ? 0xFFFFD21F : 0xFFCFCFD8);

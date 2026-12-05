@@ -1,8 +1,8 @@
 package com.minepets;
 
-/** Przełączniki wersji: oficjalna alpha ma BOND_SYSTEM=false, build testowy true. */
+/** Przełączniki wersji: oficjalna alpha ma BOND_TOGGLE=false (brak przycisku ON/OFF, Bond zawsze działa), build testowy true. */
 final class Build {
-	static final boolean BOND_SYSTEM = false;
+	static final boolean BOND_TOGGLE = true;
 
 	private Build() {}
 }

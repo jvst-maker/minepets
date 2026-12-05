@@ -2010,6 +2010,14 @@ public final class PetController {
 			data.energy = Math.max(0f, data.energy - dt * new float[] {0.7f, 1f, 1.4f}[moodId()] / 90f);
 		}
 
+		if (HudGame.holds(this)) {
+			// trwa minigra na HUD: zwierzak stoi w miejscu
+			if (state != State.IDLE) {
+				setState(State.IDLE);
+			}
+			stateTime += dt;
+			return;
+		}
 		stateTime += dt;
 		cupsTick(dt);
 		batCd -= dt;
@@ -3092,6 +3100,10 @@ public final class PetController {
 
 	public float centerX() {
 		return x;
+	}
+
+	public float feetY() {
+		return lastFeet;
 	}
 
 	public float topY() {

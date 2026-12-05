@@ -332,5 +332,9 @@
 	"minepets.rhythm.good": "Good",
 	"minepets.rhythm.miss": "Miss",
 	"minepets.rhythm.hint": "Click the lane when a note reaches the line!",
-	"minepets.rhythm.result": "Accuracy: %s%%   Best combo: %s"
+	"minepets.rhythm.result": "Accuracy: %s%%   Best combo: %s",
+	"minepets.hud.rps": "Z / X / C: rock / paper / scissors",
+	"minepets.hud.tug": "Tap Z and X fast!",
+	"minepets.hud.rhythm": "Arrow keys: ← ↓ ↑ →",
+	"minepets.hud.exit": "Esc: quit"
 }

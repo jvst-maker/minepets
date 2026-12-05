@@ -332,5 +332,9 @@
 	"minepets.rhythm.good": "Bien",
 	"minepets.rhythm.miss": "Raté",
 	"minepets.rhythm.hint": "Clique sur la piste quand une note atteint la ligne !",
-	"minepets.rhythm.result": "Précision : %s%%   Meilleur combo : %s"
+	"minepets.rhythm.result": "Précision : %s%%   Meilleur combo : %s",
+	"minepets.hud.rps": "Z / X / C : pierre / feuille / ciseaux",
+	"minepets.hud.tug": "Tape vite Z et X !",
+	"minepets.hud.rhythm": "Flèches : ← ↓ ↑ →",
+	"minepets.hud.exit": "Échap : quitter"
 }
