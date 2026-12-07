@@ -109,7 +109,7 @@ public class OutfitScreen extends Screen {
 		}).bounds(px + 114, by, 110, 20).build());
 		addRenderableWidget(Button.builder(Tr.t("minepets.outfit.done"), b -> {
 			if (this.minecraft != null) {
-				this.minecraft.setScreen(new PetScreen());
+				this.minecraft.gui.setScreen(new PetScreen());
 			}
 		}).bounds(px + PANEL_W - 110, by, 104, 20).build());
 	}

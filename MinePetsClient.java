@@ -34,7 +34,7 @@ public class MinePetsClient implements ClientModInitializer {
 			Identifier.fromNamespaceAndPath(MOD_ID, "pet_back"),
 			(graphics, deltaTracker) -> {
 				Minecraft mc = Minecraft.getInstance();
-				PetManager.get().renderHud(graphics, mc.screen instanceof PetScreen, true);
+				PetManager.get().renderHud(graphics, mc.gui.screen instanceof PetScreen, true);
 			});
 
 		// warstwa przednia: zwierzak jest rysowany tuż przed czatem, czyli nad paskami i hotbarem
@@ -42,13 +42,13 @@ public class MinePetsClient implements ClientModInitializer {
 			Identifier.fromNamespaceAndPath(MOD_ID, "pet"),
 			(graphics, deltaTracker) -> {
 				Minecraft mc = Minecraft.getInstance();
-				PetManager.get().renderHud(graphics, mc.screen instanceof PetScreen, false);
+				PetManager.get().renderHud(graphics, mc.gui.screen instanceof PetScreen, false);
 			});
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (openKey.consumeClick()) {
-				if (client.level != null && client.screen == null) {
-					client.setScreen(new PetScreen());
+				if (client.level != null && client.gui.screen == null) {
+					client.gui.setScreen(new PetScreen());
 				}
 			}
 			while (toggleKey.consumeClick()) {

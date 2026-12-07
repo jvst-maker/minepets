@@ -182,9 +182,9 @@ public class PetScreen extends Screen {
 				if (this.minecraft != null) {
 					if (HUD_GAMES) {
 						HudGame.start(HudGame.RPS, pet);
-						this.minecraft.setScreen(null);
+						this.minecraft.gui.setScreen(null);
 					} else {
-						this.minecraft.setScreen(new RpsScreen(pet, this));
+						this.minecraft.gui.setScreen(new RpsScreen(pet, this));
 					}
 				}
 			}).bounds(x0, row3, bw, 20).build());
@@ -194,9 +194,9 @@ public class PetScreen extends Screen {
 					if (this.minecraft != null) {
 						if (HUD_GAMES) {
 						HudGame.start(HudGame.RHYTHM, pet);
-						this.minecraft.setScreen(null);
+						this.minecraft.gui.setScreen(null);
 					} else {
-						this.minecraft.setScreen(new RhythmScreen(pet, this));
+						this.minecraft.gui.setScreen(new RhythmScreen(pet, this));
 					}
 					}
 				}).bounds(x0 + 2 * (bw + gap), row3, bw, 20).build());
@@ -206,9 +206,9 @@ public class PetScreen extends Screen {
 					if (this.minecraft != null) {
 						if (HUD_GAMES) {
 						HudGame.start(HudGame.TUG, pet);
-						this.minecraft.setScreen(null);
+						this.minecraft.gui.setScreen(null);
 					} else {
-						this.minecraft.setScreen(new TugScreen(pet, this));
+						this.minecraft.gui.setScreen(new TugScreen(pet, this));
 					}
 					}
 				}).bounds(x0 + (bw + gap), row3, bw, 20).build());
@@ -786,7 +786,7 @@ public class PetScreen extends Screen {
 	private void buildOutfit(int lx, int rx, int y, int colW) {
 		addRenderableWidget(Button.builder(Tr.t("minepets.outfit.open", pet.data.name), b -> {
 			if (this.minecraft != null) {
-				this.minecraft.setScreen(new OutfitScreen());
+				this.minecraft.gui.setScreen(new OutfitScreen());
 			}
 		}).bounds(lx, y, 2 * colW + 6, 20).build());
 	}
