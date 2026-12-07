@@ -1,4 +1,4 @@
-accessWidener v2 named
+accessWidener v2 official
 
 # Ustawianie wariantów (skinów) zwierzaków na modelach rysowanych w HUD-zie
 accessible method net/minecraft/world/entity/animal/feline/Cat setVariant (Lnet/minecraft/core/Holder;)V

@@ -11,7 +11,7 @@ import net.minecraft.resources.Identifier;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 
@@ -24,9 +24,9 @@ public class MinePetsClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "main"));
-		openKey = KeyBindingHelper.registerKeyBinding(
+		openKey = KeyMappingHelper.registerKeyMapping(
 			new KeyMapping("key.minepets.open", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, category));
-		toggleKey = KeyBindingHelper.registerKeyBinding(
+		toggleKey = KeyMappingHelper.registerKeyMapping(
 			new KeyMapping("key.minepets.toggle", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, category));
 
 		// warstwa tylna: zwierzak schowany za paskiem szybkiego dostępu (pasek go przykrywa)
