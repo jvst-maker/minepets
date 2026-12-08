@@ -13,13 +13,6 @@ import net.minecraft.world.entity.animal.fox.Fox;
  * żeby w razie zmian w grze łatwo to poprawić.
  */
 final class PetPoses {
-	private static int nextFakeId = -1_000_000;
-
-	/** 26.2: getId() rzuca wyjątek bez przypisanego ID; dajemy ujemne, by nie kolidowało z prawdziwymi bytami */
-	static int fakeId() {
-		return nextFakeId--;
-	}
-
 	private PetPoses() {
 	}
 

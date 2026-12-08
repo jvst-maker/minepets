@@ -30,7 +30,6 @@ final class ShopPreview {
 			PetPoses.tame(e);
 			PetVariants.apply(e, t, variant, mc.level);
 			e.setSilent(true);
-			e.setId(PetPoses.fakeId());
 			ent = e;
 			entLevel = mc.level;
 			entKey = key;
