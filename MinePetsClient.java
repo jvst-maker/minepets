@@ -18,6 +18,9 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 public class MinePetsClient implements ClientModInitializer {
 	public static final String MOD_ID = "minepets";
 
+	/** aktualnie otwarty ekran (Gui#screen jest prywatne w 26.2) */
+	public static net.minecraft.client.gui.screens.Screen cur;
+
 	private static KeyMapping openKey;
 	private static KeyMapping toggleKey;
 
@@ -34,7 +37,7 @@ public class MinePetsClient implements ClientModInitializer {
 			Identifier.fromNamespaceAndPath(MOD_ID, "pet_back"),
 			(graphics, deltaTracker) -> {
 				Minecraft mc = Minecraft.getInstance();
-				PetManager.get().renderHud(graphics, mc.gui.screen instanceof PetScreen, true);
+				PetManager.get().renderHud(graphics, cur instanceof PetScreen, true);
 			});
 
 		// warstwa przednia: zwierzak jest rysowany tuż przed czatem, czyli nad paskami i hotbarem
@@ -42,18 +45,25 @@ public class MinePetsClient implements ClientModInitializer {
 			Identifier.fromNamespaceAndPath(MOD_ID, "pet"),
 			(graphics, deltaTracker) -> {
 				Minecraft mc = Minecraft.getInstance();
-				PetManager.get().renderHud(graphics, mc.gui.screen instanceof PetScreen, false);
+				PetManager.get().renderHud(graphics, cur instanceof PetScreen, false);
 			});
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (openKey.consumeClick()) {
-				if (client.level != null && client.gui.screen == null) {
+				if (client.level != null && cur == null) {
 					client.gui.setScreen(new PetScreen());
 				}
 			}
 			while (toggleKey.consumeClick()) {
 				PetManager.get().toggleVisible();
 			}
+		});
+
+		net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((c, screen, w, h) -> {
+			cur = screen;
+			net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.remove(screen).register(sc -> {
+				if (cur == sc) cur = null;
+			});
 		});
 
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> PetManager.get().save());

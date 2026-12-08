@@ -220,7 +220,7 @@ public class PetScreen extends Screen {
 				held = null;
 			}).bounds(x0, row2, bw, 20).build());
 
-			addRenderableWidget(Button.builder(lbl(Items.RED_BED, Tr.t("minepets.button.sleep")), b -> pet.toggleSleep())
+			addRenderableWidget(Button.builder(lbl(Items.RED_WOOL, Tr.t("minepets.button.sleep")), b -> pet.toggleSleep())
 				.bounds(x0 + (bw + gap), row2, bw, 20).build());
 
 			addRenderableWidget(Button.builder(lbl(Items.WATER_BUCKET, modeLabel("bath", pet.isBathMode())), b -> {
@@ -1086,7 +1086,7 @@ public class PetScreen extends Screen {
 		String[] names = {Tr.t("minepets.stat.energy").getString(),
 			Tr.t("minepets.stat.clean").getString(),
 			Tr.t("minepets.stat.fun").getString()};
-		Item[] statIcons = {Items.RED_BED, Items.WATER_BUCKET, Items.FISHING_ROD};
+		Item[] statIcons = {Items.RED_WOOL, Items.WATER_BUCKET, Items.FISHING_ROD};
 		float[] vals = {d.energy, d.clean, d.fun};
 		int[] cols = {0xFFB0C8FF, 0xFF7FE0C0, 0xFFFFB0D8};
 		int[][] grads = {{0xFF7FC4FF, 0xFF2E7FD8}, {0xFF7FF0CC, 0xFF1FB88A}, {0xFFFF9FD0, 0xFFD0457F}};

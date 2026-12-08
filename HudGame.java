@@ -88,7 +88,7 @@ final class HudGame {
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.level == null || mc.gui.screen != null) {
+		if (mc.level == null || MinePetsClient.cur != null) {
 			// dowolny otwarty ekran (Esc, ekwipunek, czat, menu zwierzaka) kończy grę
 			cur = null;
 			return;

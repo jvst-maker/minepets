@@ -5,6 +5,7 @@ import java.util.function.Supplier;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Items;
 
@@ -13,7 +14,7 @@ import net.minecraft.world.item.Items;
  * więc mają oryginalne modele, tekstury i animacje chodu.
  */
 public enum PetType {
-	WOLF("wolf", "Burek", () -> EntityType.WOLF,
+	WOLF("wolf", "Burek", () -> EntityTypes.WOLF,
 		"entity.wolf.ambient", "entity.wolf.pant", "entity.wolf.whine",
 		List.of(
 			new PetFood(() -> Items.COOKED_BEEF, 35, 10, true),
@@ -23,7 +24,7 @@ public enum PetType {
 			new PetFood(() -> Items.ROTTEN_FLESH, 15, 0, false),
 			new PetFood(() -> Items.BONE, 5, 25, true)
 		)),
-	CAT("cat", "Mruczek", () -> EntityType.CAT,
+	CAT("cat", "Mruczek", () -> EntityTypes.CAT,
 		"entity.cat.purr", "entity.cat.purreow", "entity.cat.beg_for_food",
 		List.of(
 			new PetFood(() -> Items.COOKED_SALMON, 35, 10, true),
@@ -32,7 +33,7 @@ public enum PetType {
 			new PetFood(() -> Items.COD, 20, 5, false),
 			new PetFood(() -> Items.COOKED_CHICKEN, 25, 0, false)
 		)),
-	FOX("fox", "Rudy", () -> EntityType.FOX,
+	FOX("fox", "Rudy", () -> EntityTypes.FOX,
 		"entity.fox.ambient", "entity.fox.sniff", "entity.fox.screech",
 		List.of(
 			new PetFood(() -> Items.SWEET_BERRIES, 20, 15, true),
@@ -41,7 +42,7 @@ public enum PetType {
 			new PetFood(() -> Items.RABBIT, 20, 5, false),
 			new PetFood(() -> Items.APPLE, 10, 5, false)
 		)),
-	PARROT("parrot", "Papuga", () -> EntityType.PARROT,
+	PARROT("parrot", "Papuga", () -> EntityTypes.PARROT,
 		"entity.parrot.ambient", "entity.parrot.ambient", "entity.parrot.hurt", 1.3f,
 		List.of(
 			new PetFood(() -> Items.WHEAT_SEEDS, 20, 10, true),
@@ -49,14 +50,14 @@ public enum PetType {
 			new PetFood(() -> Items.MELON_SEEDS, 20, 10, true),
 			new PetFood(() -> Items.PUMPKIN_SEEDS, 20, 10, true)
 		)),
-	OCELOT("ocelot", "Ocelot", () -> EntityType.OCELOT,
+	OCELOT("ocelot", "Ocelot", () -> EntityTypes.OCELOT,
 		"entity.ocelot.ambient", "entity.ocelot.ambient", "entity.ocelot.hurt", 1.0f,
 		List.of(
 			new PetFood(() -> Items.SALMON, 30, 10, true),
 			new PetFood(() -> Items.COD, 25, 10, true),
 			new PetFood(() -> Items.COOKED_CHICKEN, 25, 0, false)
 		)),
-	RABBIT("rabbit", "Puszek", () -> EntityType.RABBIT,
+	RABBIT("rabbit", "Puszek", () -> EntityTypes.RABBIT,
 		"entity.rabbit.ambient", "entity.rabbit.jump", "entity.rabbit.hurt", 1.6f,
 		List.of(
 			new PetFood(() -> Items.CARROT, 25, 10, true),
@@ -64,7 +65,7 @@ public enum PetType {
 			new PetFood(() -> Items.DANDELION, 15, 10, true),
 			new PetFood(() -> Items.APPLE, 10, 5, false)
 		)),
-	CHICKEN("chicken", "Kurka", () -> EntityType.CHICKEN,
+	CHICKEN("chicken", "Kurka", () -> EntityTypes.CHICKEN,
 		"entity.chicken.ambient", "entity.chicken.egg", "entity.chicken.hurt", 0.65f,
 		List.of(
 			new PetFood(() -> Items.WHEAT_SEEDS, 20, 10, true),
@@ -72,7 +73,7 @@ public enum PetType {
 			new PetFood(() -> Items.MELON_SEEDS, 20, 10, true),
 			new PetFood(() -> Items.PUMPKIN_SEEDS, 20, 10, true)
 		)),
-	PIG("pig", "Świnka", () -> EntityType.PIG,
+	PIG("pig", "Świnka", () -> EntityTypes.PIG,
 		"entity.pig.ambient", "entity.pig.ambient", "entity.pig.hurt", 0.85f,
 		List.of(
 			new PetFood(() -> Items.CARROT, 25, 10, true),
@@ -80,7 +81,7 @@ public enum PetType {
 			new PetFood(() -> Items.BEETROOT, 20, 5, true),
 			new PetFood(() -> Items.APPLE, 15, 10, true)
 		)),
-	HAMSTER("hamster", "Chomik", () -> EntityType.RABBIT,
+	HAMSTER("hamster", "Chomik", () -> EntityTypes.RABBIT,
 		"entity.rabbit.ambient", "entity.rabbit.jump", "entity.rabbit.hurt", 1.5f,
 		List.of(
 			new PetFood(() -> Items.PUMPKIN_SEEDS, 20, 10, true),
@@ -90,7 +91,7 @@ public enum PetType {
 			new PetFood(() -> Items.MELON_SLICE, 20, 10, true),
 			new PetFood(() -> Items.SWEET_BERRIES, 20, 15, false)
 		)),
-	AXOLOTL("axolotl", "Aksolotl", () -> EntityType.AXOLOTL,
+	AXOLOTL("axolotl", "Aksolotl", () -> EntityTypes.AXOLOTL,
 		"entity.axolotl.idle_air", "entity.axolotl.splash", "entity.axolotl.hurt", 0.9f,
 		List.of(
 			new PetFood(() -> Items.TROPICAL_FISH, 30, 15, true),

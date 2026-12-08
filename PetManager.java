@@ -7,6 +7,7 @@ import java.util.Random;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 
 /**
@@ -541,7 +542,7 @@ public final class PetManager {
 
 		// creepery w pobliżu
 		List<LivingEntity> cur = level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(12.0),
-			e -> e.getType() == EntityType.CREEPER);
+			e -> e.getType() == EntityTypes.CREEPER);
 		boolean near = false;
 		for (LivingEntity c : cur) {
 			if (!c.isDeadOrDying() && c.distanceToSqr(player) < 64.0) {
