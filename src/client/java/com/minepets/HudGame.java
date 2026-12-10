@@ -100,7 +100,7 @@ final class HudGame {
 	}
 
 	private boolean pressed(Minecraft mc, int slot, int key) {
-		boolean down = com.mojang.blaze3d.platform.InputConstants.isKeyDown(mc.getWindow(), key);
+		boolean down = com.mojang.blaze3d.platform.InputConstants.isKeyDown(key);
 		boolean edge = down && !keyDown[slot];
 		keyDown[slot] = down;
 		return edge;
