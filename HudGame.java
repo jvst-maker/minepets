@@ -11,7 +11,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 /**
  * EKSPERYMENT: minigry na HUD-zie, obok zwierzaka (bez otwierania ekranu).
@@ -27,7 +27,7 @@ final class HudGame {
 	private static final Item[] ICONS = {Items.COBBLESTONE, Items.PAPER, Items.SHEARS};
 	private static final int[] COLS = {0xFFE05050, 0xFFE0C040, 0xFF50C060, 0xFF5090E0};
 	private static final float[] PITCH = {0.84f, 1.0f, 1.12f, 1.33f};
-	private static final int[] RHYTHM_KEYS = {GLFW.GLFW_KEY_LEFT, GLFW.GLFW_KEY_DOWN, GLFW.GLFW_KEY_UP, GLFW.GLFW_KEY_RIGHT};
+	private static final int[] RHYTHM_KEYS = {InputConstants.KEY_LEFT, InputConstants.KEY_DOWN, InputConstants.KEY_UP, InputConstants.KEY_RIGHT};
 	private static final int LANES = 4;
 	private static final int LANE_W = 20;
 	private static final float TUG_CLICK = 0.045f;
@@ -100,7 +100,7 @@ final class HudGame {
 	}
 
 	private boolean pressed(Minecraft mc, int slot, int key) {
-		boolean down = GLFW.glfwGetKey(mc.getWindow().handle(), key) == GLFW.GLFW_PRESS;
+		boolean down = com.mojang.blaze3d.platform.InputConstants.isKeyDown(mc.getWindow(), key);
 		boolean edge = down && !keyDown[slot];
 		keyDown[slot] = down;
 		return edge;
@@ -234,13 +234,13 @@ final class HudGame {
 		boolean k0 = false;
 		if (kind == RPS) {
 			int pick = -1;
-			if (pressed(mc, 0, GLFW.GLFW_KEY_Z)) {
+			if (pressed(mc, 0, InputConstants.KEY_Z)) {
 				pick = 0;
 			}
-			if (pressed(mc, 1, GLFW.GLFW_KEY_X)) {
+			if (pressed(mc, 1, InputConstants.KEY_X)) {
 				pick = 1;
 			}
-			if (pressed(mc, 2, GLFW.GLFW_KEY_C)) {
+			if (pressed(mc, 2, InputConstants.KEY_C)) {
 				pick = 2;
 			}
 			if (pick >= 0) {
@@ -268,8 +268,8 @@ final class HudGame {
 				phaseT = 0f;
 			}
 		} else if (kind == TUG) {
-			boolean a = pressed(mc, 0, GLFW.GLFW_KEY_Z);
-			boolean b = pressed(mc, 1, GLFW.GLFW_KEY_X);
+			boolean a = pressed(mc, 0, InputConstants.KEY_Z);
+			boolean b = pressed(mc, 1, InputConstants.KEY_X);
 			if (a || b) {
 				idleT = 0f;
 				if (phase == 0) {

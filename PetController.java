@@ -2856,6 +2856,7 @@ public final class PetController {
 			PetPoses.tame(e);
 			PetVariants.apply(e, type, data.variant, mc.level);
 			e.setSilent(true);
+			e.setId(PetPoses.fakeId());
 			entity = e;
 			entityLevel = mc.level;
 			entityTypeId = type.id;
