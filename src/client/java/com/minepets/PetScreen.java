@@ -2,7 +2,6 @@ package com.minepets;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import org.lwjgl.glfw.GLFW;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -916,7 +915,7 @@ public class PetScreen extends Screen {
 				var win = Minecraft.getInstance().getWindow();
 				double sx = (double) win.getScreenWidth() / Math.max(1, win.getGuiScaledWidth());
 				double sy = (double) win.getScreenHeight() / Math.max(1, win.getGuiScaledHeight());
-				GLFW.glfwSetCursorPos(win.handle(), (warpX + 0.5) * sx, (warpY + 0.5) * sy);
+				// 26.3: wejście działa na SDL, bez GLFW - przypinanie kursora wyłączone (sx, sy zostają nieużywane)
 			} else {
 				warpValid = false;
 			}

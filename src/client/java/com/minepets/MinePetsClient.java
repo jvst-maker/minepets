@@ -1,6 +1,5 @@
 package com.minepets;
 
-import org.lwjgl.glfw.GLFW;
 
 import com.mojang.blaze3d.platform.InputConstants;
 
@@ -28,9 +27,9 @@ public class MinePetsClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "main"));
 		openKey = KeyMappingHelper.registerKeyMapping(
-			new KeyMapping("key.minepets.open", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, category));
+			new KeyMapping("key.minepets.open", InputConstants.Type.KEYBOARD, InputConstants.KEY_G, category));
 		toggleKey = KeyMappingHelper.registerKeyMapping(
-			new KeyMapping("key.minepets.toggle", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, category));
+			new KeyMapping("key.minepets.toggle", InputConstants.Type.KEYBOARD, InputConstants.KEY_H, category));
 
 		// warstwa tylna: zwierzak schowany za paskiem szybkiego dostępu (pasek go przykrywa)
 		HudElementRegistry.attachElementBefore(VanillaHudElements.HOTBAR,
